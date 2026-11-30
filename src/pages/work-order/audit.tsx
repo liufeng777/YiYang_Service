@@ -1,46 +1,52 @@
 /**
- * 服务工单 - 医生审核（设计稿：医生审核.png）
- * 审核服务适用性、患者风险、医嘱依据与上门实施条件
- * 已对接：GET /orders/{id}（订单详情）、POST /orders/{id}/confirm（审核通过）、
- *         POST /orders/{id}/reject（审核不通过 / 退回补充）
- * 说明：审核要点 / 订单审核项为系统校验清单展示，暂无对应接口，保留设计稿静态项
+ * 服务工单 - 医生审核
+ * 已对接订单详情、审核通过和审核驳回接口；页面不再使用本地 mock。
  */
 import { useEffect, useState } from 'react'
-import { Button, Input, message } from 'antd'
+import { Button, Descriptions, Empty, Input, Spin, message } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { orderApi } from '@/api'
 import type { OrderDetail } from '@/api/modules/order'
-import { mockWoAudit } from './mock'
 import './index.less'
+
+const GENDER_MAP: Record<number, string> = { 0: '未知', 1: '男', 2: '女' }
 
 export default function WorkOrderAudit() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
-  const [opinion, setOpinion] = useState(mockWoAudit.opinion)
+  const [opinion, setOpinion] = useState('')
   const [order, setOrder] = useState<OrderDetail | null>(null)
+  const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
-  const a = mockWoAudit
-  const m = a.member
 
   useEffect(() => {
     if (!id) return
-    orderApi
-      .getOrderDetail(id)
-      .then(setOrder)
+    let active = true
+    setLoading(true)
+    orderApi.getOrderDetail(id)
+      .then((res) => {
+        if (active) setOrder(res)
+      })
       .catch(() => {
         // 错误提示由拦截器统一处理
       })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [id])
 
   const onApprove = async () => {
-    if (!id) return
+    if (!id || !order) return
     setSubmitting(true)
     try {
       await orderApi.confirmOrder(id, { opinion: opinion.trim() || undefined })
-      message.success('审核通过，工单进入待派单')
+      message.success('审核通过，订单进入后续服务流程')
       navigate(`/work-order/${id}/audit-result`)
     } catch {
       // 错误提示由拦截器统一处理
@@ -54,7 +60,7 @@ export default function WorkOrderAudit() {
       message.warning('请填写审核意见')
       return
     }
-    if (!id) return
+    if (!id || !order) return
     setSubmitting(true)
     try {
       await orderApi.rejectOrder(id, { opinion: opinion.trim(), reason: text })
@@ -67,155 +73,123 @@ export default function WorkOrderAudit() {
     }
   }
 
+  const memberMeta = order
+    ? [
+        order.member_gender !== undefined ? GENDER_MAP[order.member_gender] ?? '未知' : '',
+        order.member_age != null ? `${order.member_age} 岁` : '',
+        ...(order.member_chronic_disease ?? []),
+      ].filter(Boolean).join(' · ')
+    : '-'
+
   return (
     <div className="wo-page">
       <PageContainer
-        title={
+        title={(
           <span className="wo-detail__title">
             <ArrowLeftOutlined className="wo-detail__back" onClick={() => navigate('/work-order')} />
             审核服务订单
           </span>
-        }
-        description="审核服务适用性、患者风险、医嘱依据与上门实施条件"
-        extra={<span className="status-tag status-tag--blue">待医生审核</span>}
+        )}
+        description="核对订单、服务对象与健康信息后提交审核结论"
+        extra={(
+          <span className="status-tag status-tag--blue">
+            {order ? orderApi.ORDER_STATUS_MAP[order.order_status] ?? '待医生审核' : '订单加载中'}
+          </span>
+        )}
       >
-        {/* 会员条 */}
-        <div className="wo-member">
-          <div className="wo-member__main">
-            <div>
-              <div className="wo-member__name"><SensitiveText type="name" value={order?.member_name || m.name} /></div>
-              <div className="wo-member__meta">
-                {order ? `会员 #${order.member_id ?? '-'}` : `${m.gender} · ${m.age}岁 · ${m.diseases.join(' / ')}`}
-              </div>
-            </div>
-          </div>
-          <div className="wo-member__side">
-            <span>
-              服务项目 {order?.service_name || a.service}
-              {order ? '' : ` · 预约 ${a.appointment}`}
-            </span>
-            <span>
-              订单 {order?.order_no || `#${id}`} · {order ? '待确定' : a.orderSource}
-            </span>
-            <span>待医生审核</span>
-          </div>
-        </div>
-
-        <div className="wo-audit">
-          {/* 左：审核要点 */}
-          <div className="wo-card wo-audit__nav">
-            <div className="wo-card__header">
-              <span className="wo-card__title">审核要点</span>
-            </div>
-            {a.catalog.map((c) => (
-              <div
-                key={c.key}
-                className={c.state === 'warn' ? 'wo-nav-item wo-nav-item--warn' : 'wo-nav-item'}
-              >
-                <span>{c.name}</span>
-                <span className={c.state === 'warn' ? 'wo-text--warn' : 'wo-audit__pass'}>
-                  {c.state === 'warn' ? '需关注' : '通过'}
-                </span>
-              </div>
-            ))}
-            <div className="wo-audit__summary">
-              <div className="wo-field__label">审核摘要</div>
-              {a.summary.map((s) => (
-                <div key={s.label} className="wo-rail__row">
-                  <span className="wo-rail__label">{s.label}</span>
-                  <span>{s.value}</span>
+        <Spin spinning={loading}>
+          <div className="wo-member">
+            <div className="wo-member__main">
+              <div>
+                <div className="wo-member__name">
+                  <SensitiveText type="name" value={order?.member_name || '-'} />
                 </div>
-              ))}
+                <div className="wo-member__meta">{memberMeta}</div>
+              </div>
+            </div>
+            <div className="wo-member__side">
+              <span>服务项目 {order?.service_name || '-'}</span>
+              <span>订单 {order?.order_no || (id ? `#${id}` : '-')}</span>
             </div>
           </div>
 
-          {/* 中：订单审核项 */}
-          <div className="wo-card wo-audit__main">
-            <div className="wo-card__header">
-              <span className="wo-card__title">订单审核项</span>
-              <span className="wo-card__sub">系统已完成基础校验，以下内容需医生确认</span>
-            </div>
-            {a.items.map((item) => (
-              <div key={item.key} className={`wo-audit-item wo-audit-item--${item.tone}`}>
-                <div className="wo-audit-item__head">
-                  <span className="wo-audit-item__title">{item.title}</span>
-                  {item.tag && <span className="wo-audit__pass">{item.tag}</span>}
+          {!order && !loading ? (
+            <div className="wo-card"><Empty description="未获取到订单详情，无法提交审核" /></div>
+          ) : order && (
+            <>
+              <div className="wo-audit">
+                <div className="wo-card wo-audit__nav">
+                  <div className="wo-card__header"><span className="wo-card__title">会员健康信息</span></div>
+                  {!order.member_chronic_disease.length && !order.member_health_record.length ? (
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无健康信息" />
+                  ) : (
+                    <>
+                      {order.member_chronic_disease.map((disease) => (
+                        <div key={disease} className="wo-nav-item wo-nav-item--warn">
+                          <span>{disease}</span><span>慢病</span>
+                        </div>
+                      ))}
+                      {order.member_health_record.map((record) => (
+                        <div
+                          key={`${record.metric_id}-${record.record_time}`}
+                          className={record.is_abnormal === 1 ? 'wo-nav-item wo-nav-item--warn' : 'wo-nav-item'}
+                        >
+                          <span>{record.metric_name}</span>
+                          <span>{record.metric_value}{record.unit}</span>
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
-                <div className="wo-audit-item__content">{item.content}</div>
-                {item.action && (
-                  <div className="wo-audit-item__foot">
-                    {item.action === '确认通过' ? (
-                      <Button
-                        type="primary"
-                        size="small"
-                        onClick={() => message.success(`已确认通过：${item.title}`)}
-                      >
-                        确认通过
-                      </Button>
-                    ) : (
-                      <Button
-                        size="small"
-                        className="wo-audit-item__modify"
-                        onClick={() => message.info(`已标记修改建议：${item.title}`)}
-                      >
-                        建议修改
-                      </Button>
-                    )}
+
+                <div className="wo-card wo-audit__main">
+                  <div className="wo-card__header">
+                    <span className="wo-card__title">订单审核信息</span>
+                    <span className="wo-card__sub">以下内容来自订单详情接口</span>
                   </div>
-                )}
-              </div>
-            ))}
-            <div className="wo-field">
-              <div className="wo-field__label">审核意见</div>
-              <Input.TextArea rows={3} value={opinion} onChange={(e) => setOpinion(e.target.value)} />
-            </div>
-          </div>
-
-          {/* 右：订单来源与审核记录 */}
-          <div className="wo-audit__rail">
-            <div className="wo-card">
-              <div className="wo-card__header">
-                <span className="wo-card__title">订单来源</span>
-              </div>
-              <div className="wo-audit__source">
-                {a.source.map((s) => (
-                  <div key={s.label} className="wo-rail__row">
-                    <span className="wo-rail__label">{s.label}</span>
-                    <span>{s.value}</span>
+                  <Descriptions column={1} size="small">
+                    <Descriptions.Item label="订单编号">{order.order_no || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="服务项目">{order.service_name || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="服务明细">{order.services.join('、') || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="服务地址">{`${order.address_region}${order.address_detail}` || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="订单备注">{order.remark || '-'}</Descriptions.Item>
+                  </Descriptions>
+                  <div className="wo-field">
+                    <div className="wo-field__label">审核意见</div>
+                    <Input.TextArea
+                      rows={3}
+                      value={opinion}
+                      placeholder="请输入审核意见"
+                      onChange={(event) => setOpinion(event.target.value)}
+                    />
                   </div>
-                ))}
-              </div>
-              <div className="wo-field__label wo-rail__gap">审核记录</div>
-              {a.records.map((r) => (
-                <div key={r.time + r.text} className="wo-rail__row">
-                  <span className="wo-rail__label">{r.time}</span>
-                  <span>{r.text}</span>
                 </div>
-              ))}
-              <div className="wo-note wo-note--blue">{a.effectNote}</div>
-            </div>
-          </div>
-        </div>
 
-        <div className="wo-audit__actions">
-          <Button
-            danger
-            loading={submitting}
-            onClick={() => onReject('已记录审核不通过原因，本次订单已结束')}
-          >
-            审核不通过
-          </Button>
-          <Button
-            danger
-            loading={submitting}
-            onClick={() => onReject('已退回补充，工单保持未派单')}
-          >
-            退回补充
-          </Button>
-          <Button type="primary" loading={submitting} onClick={onApprove}>
-            审核通过
-          </Button>
-        </div>
+                <div className="wo-audit__rail">
+                  <div className="wo-card">
+                    <div className="wo-card__header"><span className="wo-card__title">订单来源</span></div>
+                    <div className="wo-audit__source">
+                      <div className="wo-rail__row"><span className="wo-rail__label">所属机构</span><span>{order.institution_name || '-'}</span></div>
+                      <div className="wo-rail__row"><span className="wo-rail__label">联系人</span><span>{order.contact_name || '-'}</span></div>
+                      <div className="wo-rail__row">
+                        <span className="wo-rail__label">联系电话</span>
+                        <SensitiveText type="phone" value={order.contact_phone} />
+                      </div>
+                      <div className="wo-rail__row"><span className="wo-rail__label">订单金额</span><span>{order.amount || '-'}</span></div>
+                    </div>
+                    <div className="wo-note wo-note--blue">审核结论将直接提交至订单审核接口。</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="wo-audit__actions">
+                <Button danger loading={submitting} onClick={() => onReject('已记录审核不通过原因，本次订单已结束')}>审核不通过</Button>
+                <Button danger loading={submitting} onClick={() => onReject('已退回补充，工单保持未派单')}>退回补充</Button>
+                <Button type="primary" loading={submitting} onClick={onApprove}>审核通过</Button>
+              </div>
+            </>
+          )}
+        </Spin>
       </PageContainer>
     </div>
   )

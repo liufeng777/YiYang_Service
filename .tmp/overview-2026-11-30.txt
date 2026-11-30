@@ -1,0 +1,207 @@
+"data": {
+        "dashboard": {
+            "act_summary": {
+                "activity_count": 0,
+                "capacity_total": 0,
+                "reg_rate": "0.0%",
+                "registered_total": 0
+            },
+            "staff_load": [
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Caregiver",
+                    "staff_id": 6,
+                    "staff_name": "测试删除staff",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Nurse",
+                    "staff_id": 1,
+                    "staff_name": "rw冒烟不改",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "HealthMgr",
+                    "staff_id": 23,
+                    "staff_name": "金金",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Doctor",
+                    "staff_id": 21,
+                    "staff_name": "新增测试",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Admin",
+                    "staff_id": 19,
+                    "staff_name": "林工",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Admin",
+                    "staff_id": 3,
+                    "staff_name": "赵文静",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Caregiver",
+                    "staff_id": 13,
+                    "staff_name": "李秀英",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "HealthMgr",
+                    "staff_id": 12,
+                    "staff_name": "王慧敏",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Doctor",
+                    "staff_id": 11,
+                    "staff_name": "陈美民",
+                    "total_work": 0
+                },
+                {
+                    "done_count": 0,
+                    "hours": 0,
+                    "pending_count": 0,
+                    "position": "Admin",
+                    "staff_id": 10,
+                    "staff_name": "周建国",
+                    "total_work": 0
+                }
+            ],
+            "wo_summary": {
+                "aborted": 0,
+                "cancelled": 0,
+                "completed": 0,
+                "completion_rate": "0.0%",
+                "pending": 0,
+                "total": 0
+            },
+            "wo_trend": {
+                "labels": [
+                    "2026-11-21",
+                    "2026-11-22",
+                    "2026-11-23",
+                    "2026-11-24",
+                    "2026-11-25",
+                    "2026-11-26",
+                    "2026-11-27",
+                    "2026-11-28",
+                    "2026-11-29",
+                    "2026-11-30"
+                ],
+                "values": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                ]
+            }
+        },
+        "date": 1795968000,
+        "institution": 3,
+        "recent_activities": [
+            {
+                "activity_id": 42,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/f97483f3-0eab-4cc0-a344-b439dae07487.png",
+                "end_date": 1795968000,
+                "location": "金秋时节，金桔采摘",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795708800,
+                "status": 2,
+                "target_crowd": "60岁以上长者",
+                "title": "金桔采摘活动"
+            },
+            {
+                "activity_id": 41,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/031addbe-3915-493a-8a88-99a353cbf1c7.jpg",
+                "end_date": 1795881600,
+                "location": "关爱老年人膝关节健康",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795708800,
+                "status": 2,
+                "target_crowd": "全体会员",
+                "title": "膝关节康复义诊"
+            },
+            {
+                "activity_id": 43,
+                "activity_type": 4,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/2b937b77-c7e1-4ac4-bbe4-b04c2e543277.webp",
+                "end_date": 1795881600,
+                "location": "",
+                "max_participants": 20,
+                "registered_count": 1,
+                "start_date": 1795622400,
+                "status": 2,
+                "target_crowd": "全体健康会员",
+                "title": "重阳登高健康行"
+            },
+            {
+                "activity_id": 35,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/fd8f5cb9-d041-43ac-ad3f-8185cb29480d.png",
+                "end_date": 1794844800,
+                "location": "金桔满园，邀请您一起参与",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795104000,
+                "status": 2,
+                "target_crowd": "60岁以上长者",
+                "title": "金秋金桔采摘活动"
+            },
+            {
+                "activity_id": 34,
+                "activity_type": 2,
+                "cover_image": "",
+                "end_date": 1793980800,
+                "location": "乐享银龄旅游，快乐无限，我觉得这样真的不错哟，",
+                "max_participants": 20,
+                "registered_count": 1,
+                "start_date": 1793808000,
+                "status": 2,
+                "target_crowd": "全体会员",
+                "title": "牙科义诊"
+            }
+        ],
+        "role": "dashboard",
+        "staff_id": 10,
+    
