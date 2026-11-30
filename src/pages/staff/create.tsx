@@ -4,8 +4,9 @@
  *        专业人员基本信息.png / 新增执业资质.png / 服务授权.png（新增专业医护人员，3 步向导）
  * 已对接：
  * - GET  /api/v1/staff/positions       岗位（人员角色）选项
- * - GET  /api/v1/staff/staffs/by-phone 按完整手机号精确查找人员
- * - POST /api/v1/staff/staffs           新增人员（§7.2）
+ * - PUT  /api/v1/staff/staffs/by-phone 按完整手机号精确查找人员
+ * - POST /api/v1/staff/staffs/existed-one 绑定已存在人员到当前机构
+ * - POST /api/v1/staff/staffs           新增不存在的人员（§7.2）
  * - GET  /api/v1/staff/services/simp    服务分类树（专业人员服务授权）
  */
 import { useEffect, useMemo, useState } from 'react'
@@ -80,6 +81,7 @@ export default function StaffCreate() {
   const [phoneSearching, setPhoneSearching] = useState(false)
   const [phoneSearched, setPhoneSearched] = useState(false)
   const [selectedStaff, setSelectedStaff] = useState<StaffSearchItem>()
+  const existingStaffMatch = selectedStaff ?? phoneSearchResults.find((item) => item.phone === phone.trim())
 
   useEffect(() => {
     const keyword = phone.trim()
@@ -145,11 +147,7 @@ export default function StaffCreate() {
     return `步骤 ${step}/3：${stepDesc}`
   }, [type, step])
 
-  const validateBase = () => {
-    if (!name.trim() || gender === undefined || !phone.trim() || !positionCode) {
-      message.warning('请填写姓名、性别、手机号与人员角色')
-      return false
-    }
+  const validatePassword = () => {
     if (!password) {
       message.warning('请填写初始密码')
       return false
@@ -158,6 +156,20 @@ export default function StaffCreate() {
       message.warning('初始密码需为 6-20 位，且同时包含字母和数字')
       return false
     }
+    return true
+  }
+
+  const validateBase = (checkPassword = true) => {
+    if (!name.trim() || gender === undefined || !phone.trim() || !positionCode) {
+      message.warning('请填写姓名、性别、手机号与人员角色')
+      return false
+    }
+    if (!/^\d{11}$/.test(phone.trim())) {
+      message.warning('请输入完整的 11 位手机号')
+      return false
+    }
+    const matchedStaff = selectedStaff ?? phoneSearchResults.find((item) => item.phone === phone.trim())
+    if (checkPassword && !matchedStaff && !validatePassword()) return false
     return true
   }
 
@@ -182,17 +194,30 @@ export default function StaffCreate() {
   }
 
   const doCreate = async (staffType: number) => {
-    if (!validateBase() || (staffType === 2 && !validateCredential())) return
+    if (!validateBase(false)) return
     if (!currentOrg?.id) {
       message.warning('未获取到当前机构，请重新选择机构')
       return
     }
     setSubmitting(true)
     try {
+      const normalizedPhone = phone.trim()
+      const searchResults = await staffApi.searchStaffByPhone(normalizedPhone)
+      const existingStaff = searchResults.find((item) => item.phone === normalizedPhone)
+        ?? (selectedStaff?.phone === normalizedPhone ? selectedStaff : undefined)
+
+      if (existingStaff) {
+        await staffApi.bindExistingStaff(existingStaff.id)
+        message.success('该人员已存在，已绑定到当前机构')
+        navigate('/staff')
+        return
+      }
+
+      if (!validatePassword() || (staffType === 2 && !validateCredential())) return
       const staff = await staffApi.createStaff({
         institution_id: Number(currentOrg.id),
         name: name.trim(),
-        phone: phone.trim(),
+        phone: normalizedPhone,
         gender,
         id_card: idCard.trim() || undefined,
         staff_type: staffType,
@@ -308,21 +333,23 @@ export default function StaffCreate() {
                     suffix={phoneSearching ? <LoadingOutlined /> : <SearchOutlined />}
                   />
                 </AutoComplete>
-                {/* {selectedStaff ? (
+                {existingStaffMatch ? (
                   <div className="staff-field__hint staff-field__hint--selected">
-                    已选择{selectedStaff.name}（{selectedStaff.institution_name || `机构 #${selectedStaff.institution_id}`}），保存后加入
-                    {currentOrg?.name ?? institutionName ?? '当前机构'}
+                    该手机号已存在，保存时将直接绑定到{institutionName ?? '当前机构'}，不会重复创建人员，也无需设置初始密码。
                   </div>
                 ) : (
-                  <div className="staff-field__hint">输入完整手机号后自动查询，选择结果可回填人员信息</div>
-                )} */}
+                  <div className="staff-field__hint">输入完整手机号后自动检查；已存在人员可选择结果回填信息。</div>
+                )}
               </div>
               <div className="staff-field">
-                <div className="staff-field__label">初始密码 <span className="staff-required">*</span></div>
+                <div className="staff-field__label">
+                  初始密码 {!existingStaffMatch && <span className="staff-required">*</span>}
+                </div>
                 <Input.Password
-                  placeholder="6-20 位，需包含字母和数字"
+                  placeholder={existingStaffMatch ? '已存在人员无需设置初始密码' : '6-20 位，需包含字母和数字'}
                   value={password}
                   maxLength={20}
+                  disabled={Boolean(existingStaffMatch)}
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>

@@ -1,54 +1,26 @@
 /**
- * 健康会员
- * 列表与处理流程全部使用 staff/health-accesses；会员下拉仅用于线下登记时选择既有会员。
+ * 健康会员列表
+ * 查询健康服务接入记录，详情与处理操作统一在独立详情页完成。
  */
 import { useCallback, useEffect, useState } from 'react'
-import {
-  App, Button, Card, Descriptions, Drawer, Form, Input, InputNumber, Modal,
-  Select, Space, Table,
-} from 'antd'
+import { useNavigate } from 'react-router-dom'
+import { Button, Card, Input, Select, Table } from 'antd'
 import Tag from '@/components/StatusTag'
 import PageContainer from '@/components/PageContainer'
-import FormDrawer from '@/components/FormDrawer'
 import SensitiveText from '@/components/SensitiveText'
-import { healthAccessApi, staffApi } from '@/api'
-import { HEALTH_ACCESS_STATUS_MAP, type HealthAccessItem } from '@/api/modules/health-access'
-import type { StaffItem } from '@/api/modules/staff'
+import { healthAccessApi } from '@/api'
+import {
+  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, type HealthAccessItem,
+} from '@/api/modules/health-access'
 import { formatDateTime } from '@/utils'
 import './index.less'
 
-type ActionType = 'assign' | 'confirm' | 'followup' | 'reject' | 'transfer'
 interface Filters { key: string; status?: number; source_type?: number; days?: number }
-interface ActionState { type: ActionType; row: HealthAccessItem }
 
 const EMPTY_FILTERS: Filters = { key: '' }
-const ACTION_TITLES: Record<ActionType, string> = {
-  assign: '分配健管师', confirm: '确认接入', followup: '添加跟进', reject: '拒绝接入', transfer: '转派机构',
-}
-
-function display(value: unknown) {
-  if (value == null || value === '') return '-'
-  return typeof value === 'object' ? JSON.stringify(value) : String(value)
-}
-
-function displayDetailField(key: string, value: unknown) {
-  const raw = typeof value === 'string' || typeof value === 'number' ? value : undefined
-  if (['member_name', 'contact_name'].includes(key)) {
-    return <SensitiveText type="name" value={raw} />
-  }
-  if (['member_phone', 'contact_phone', 'phone'].includes(key)) {
-    return <SensitiveText type="phone" value={raw} />
-  }
-  if (key === 'id_card') return <SensitiveText type="idCard" value={raw} />
-  if (key === 'address_detail' || key === 'service_address') return <SensitiveText type="address" value={raw} />
-  if (key === 'created_at' && typeof value === 'number') return formatDateTime(value * 1000)
-  if (key === 'status' && typeof value === 'number') return HEALTH_ACCESS_STATUS_MAP[value] ?? value
-  return display(value)
-}
 
 export default function MemberList() {
-  const { message } = App.useApp()
-  const [actionForm] = Form.useForm()
+  const navigate = useNavigate()
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS)
   const [list, setList] = useState<HealthAccessItem[]>([])
@@ -56,11 +28,6 @@ export default function MemberList() {
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const [staffs, setStaffs] = useState<StaffItem[]>([])
-  const [detail, setDetail] = useState<HealthAccessItem>()
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [action, setAction] = useState<ActionState>()
-  const [acting, setActing] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -75,44 +42,9 @@ export default function MemberList() {
   }, [page, pageSize, applied])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => {
-    staffApi.getStaffList({ page: 1, page_size: 100 }).then((res) => setStaffs(res.list ?? [])).catch(() => undefined)
-  }, [])
-
-  const openDetail = async (row: HealthAccessItem) => {
-    setDetail(row)
-    setDetailLoading(true)
-    try { setDetail(await healthAccessApi.getHealthAccessDetail(row.id)) } catch { /* 保留列表数据 */ }
-    finally { setDetailLoading(false) }
-  }
-
-  const openAction = (type: ActionType, row: HealthAccessItem) => {
-    actionForm.resetFields()
-    setAction({ type, row })
-  }
 
   const search = () => { setPage(1); setApplied({ ...filters }) }
   const reset = () => { setFilters(EMPTY_FILTERS); setApplied(EMPTY_FILTERS); setPage(1) }
-
-  const onAction = async () => {
-    if (!action) return
-    const values = await actionForm.validateFields()
-    setActing(true)
-    try {
-      const id = action.row.id
-      if (action.type === 'assign') await healthAccessApi.assignHealthAccess(id, { staff_id: values.staff_id })
-      if (action.type === 'confirm') await healthAccessApi.confirmHealthAccess(id, { relation: values.relation })
-      if (action.type === 'followup') await healthAccessApi.followupHealthAccess(id, { content: values.content.trim() })
-      if (action.type === 'reject') await healthAccessApi.rejectHealthAccess(id, { reason: values.reason?.trim() || undefined })
-      if (action.type === 'transfer') await healthAccessApi.transferHealthAccess(id, {
-        institution_id: values.institution_id, reason: values.reason?.trim() || undefined,
-      })
-      message.success(`${ACTION_TITLES[action.type]}成功`)
-      setAction(undefined)
-      await load()
-      if (detail?.id === id) await openDetail(action.row)
-    } catch { /* 拦截器统一提示 */ } finally { setActing(false) }
-  }
 
   const columns = [
     {
@@ -145,44 +77,20 @@ export default function MemberList() {
     },
     {
       title: '接入状态', dataIndex: 'status', key: 'status',
-      render: (value?: number) => <Tag>{value != null ? HEALTH_ACCESS_STATUS_MAP[value] ?? `状态 ${value}` : '-'}</Tag>,
+      render: (value?: number) => (
+        <Tag color={value != null ? HEALTH_ACCESS_STATUS_COLOR_MAP[value] ?? 'default' : 'default'}>
+          {value != null ? HEALTH_ACCESS_STATUS_MAP[value] ?? `状态 ${value}` : '-'}
+        </Tag>
+      ),
     },
     { title: '登记时间', dataIndex: 'created_at', key: 'created_at', render: (value?: number) => value ? formatDateTime(value * 1000) : '-' },
     {
-      title: '操作', key: 'action', width: 90,
-      render: (_: unknown, row: HealthAccessItem) => <Button size="small" onClick={() => openDetail(row)}>处理</Button>,
+      title: '操作', key: 'action', width: 110,
+      render: (_: unknown, row: HealthAccessItem) => (
+        <Button size="small" onClick={() => navigate(`/member/${row.id}`)}>查看详情</Button>
+      ),
     },
   ]
-
-  const actionFormContent = (
-    <Form form={actionForm} layout="vertical" initialValues={{ relation: 1 }}>
-      {action?.type === 'assign' && (
-        <Form.Item name="staff_id" label="目标健管师" rules={[{ required: true, message: '请选择健管师' }]}>
-          <Select
-            showSearch optionFilterProp="label"
-            options={staffs.map((staff) => ({ value: staff.id, label: `${staff.name} · ${staff.position_name || staff.position_code || staff.id}` }))}
-          />
-        </Form.Item>
-      )}
-      {action?.type === 'confirm' && <Form.Item name="relation" label="关系"><InputNumber min={1} precision={0} /></Form.Item>}
-      {action?.type === 'followup' && (
-        <Form.Item name="content" label="跟进内容" rules={[{ required: true, whitespace: true, message: '请输入跟进内容' }]}>
-          <Input.TextArea rows={4} maxLength={1000} />
-        </Form.Item>
-      )}
-      {(action?.type === 'reject' || action?.type === 'transfer') && (
-        <Form.Item name="reason" label={action.type === 'reject' ? '拒绝原因' : '转派原因'}>
-          <Input.TextArea rows={3} maxLength={500} />
-        </Form.Item>
-      )}
-      {action?.type === 'transfer' && (
-        <Form.Item name="institution_id" label="目标机构 ID" rules={[{ required: true, message: '请输入目标机构 ID' }]}>
-          <InputNumber min={1} precision={0} />
-        </Form.Item>
-      )}
-    </Form>
-  )
-  const actionNeedsConfirmation = action?.type === 'confirm' || action?.type === 'reject'
 
   return (
     <PageContainer
@@ -226,46 +134,6 @@ export default function MemberList() {
           }}
         />
       </Card>
-
-      <Drawer
-        title={`健康会员接入 #${detail?.id ?? ''}`} width={560} open={detail != null}
-        loading={detailLoading} onClose={() => setDetail(undefined)}
-        footer={detail && (
-          <Space wrap>
-            <Button onClick={() => openAction('assign', detail)}>分配</Button>
-            <Button type="primary" onClick={() => openAction('confirm', detail)}>确认接入</Button>
-            <Button onClick={() => openAction('followup', detail)}>跟进</Button>
-            <Button danger onClick={() => openAction('reject', detail)}>拒绝</Button>
-            <Button onClick={() => openAction('transfer', detail)}>转派</Button>
-          </Space>
-        )}
-      >
-        {detail && (
-          <Descriptions bordered column={1} size="small">
-            {Object.entries(detail).map(([key, value]) => (
-              <Descriptions.Item key={key} label={key}>
-                {displayDetailField(key, value)}
-              </Descriptions.Item>
-            ))}
-          </Descriptions>
-        )}
-      </Drawer>
-
-      {actionNeedsConfirmation ? (
-        <Modal
-          title={action ? ACTION_TITLES[action.type] : ''} open={action != null}
-          onCancel={() => setAction(undefined)} onOk={onAction} confirmLoading={acting} destroyOnHidden
-        >
-          {actionFormContent}
-        </Modal>
-      ) : (
-        <FormDrawer
-          title={action ? ACTION_TITLES[action.type] : ''} open={action != null}
-          onClose={() => setAction(undefined)} onSubmit={onAction} confirmLoading={acting}
-        >
-          {actionFormContent}
-        </FormDrawer>
-      )}
     </PageContainer>
   )
 }

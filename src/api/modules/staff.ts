@@ -59,11 +59,16 @@ export interface StaffSearchItem {
 
 type StaffSearchResponse = StaffSearchItem | StaffSearchItem[] | null
 
-/** GET /api/v1/staff/staffs/by-phone：按完整手机号精确查找人员。 */
+/** PUT /api/v1/staff/staffs/by-phone：按完整手机号精确查找人员。 */
 export async function searchStaffByPhone(phone: string) {
-  const result = await http.get<StaffSearchResponse>('/v1/staff/staffs/by-phone', { phone: phone.trim() })
+  const result = await http.put<StaffSearchResponse>('/v1/staff/staffs/by-phone', { phone: phone.trim() })
   if (!result) return []
   return Array.isArray(result) ? result : [result]
+}
+
+/** POST /api/v1/staff/staffs/existed-one：把已存在人员绑定到当前机构。 */
+export function bindExistingStaff(staffId: number) {
+  return http.post<null>('/v1/staff/staffs/existed-one', { staff_id: staffId })
 }
 
 export interface CredentialItem {
@@ -117,6 +122,16 @@ export function updateStaff(id: number | string, data: Partial<StaffItem> & {
   service_ids?: number[]
 }) {
   return http.put<null>(`/v1/staff/staffs/${id}`, data)
+}
+
+/** PUT /api/v1/staff/staffs/{id}/status：仅更新人员启用状态。 */
+export function updateStaffStatus(id: number | string, data: { status: 1 | 9 }) {
+  return http.put<null>(`/v1/staff/staffs/${id}/status`, data)
+}
+
+/** POST /api/v1/staff/staffs/{id}/reset-password：重置密码并通过短信下发。 */
+export function resetStaffPassword(id: number | string) {
+  return http.post<null>(`/v1/staff/staffs/${id}/reset-password`)
 }
 
 export function deleteStaff(id: number | string) {

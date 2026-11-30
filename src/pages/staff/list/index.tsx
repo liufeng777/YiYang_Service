@@ -16,8 +16,8 @@ import { STAFF_TYPE_MAP } from '../shared'
 import '../index.less'
 
 const STAFF_STATUS_MAP: Record<number, string> = {
-  0: '停用',
-  1: '启用',
+  9: '已停用',
+  1: '已启用',
 }
 
 interface Filters {
@@ -32,6 +32,8 @@ export default function StaffList() {
   const { message, modal } = App.useApp()
   const [createTypeOpen, setCreateTypeOpen] = useState(false)
   const [deletingId, setDeletingId] = useState<number>()
+  const [statusChangingId, setStatusChangingId] = useState<number>()
+  const [resettingPasswordId, setResettingPasswordId] = useState<number>()
   const [filters, setFilters] = useState<Filters>({ keyword: '' })
   const [applied, setApplied] = useState<Filters>({ keyword: '' })
   const [positions, setPositions] = useState<PositionItem[]>([])
@@ -84,6 +86,50 @@ export default function StaffList() {
     setFilters(init)
     setApplied(init)
     setPage(1)
+  }
+
+  const handleStatusChange = (row: StaffItem) => {
+    const nextStatus = row.status === 1 ? 9 : 1
+    const action = nextStatus === 1 ? '启用' : '停用'
+    modal.confirm({
+      title: `确认${action}该人员？`,
+      content: `人员：${row.name}。${nextStatus === 9 ? '停用后该账号将无法正常使用。' : '启用后该账号将恢复正常使用。'}`,
+      okText: `确认${action}`,
+      cancelText: '取消',
+      okButtonProps: { danger: nextStatus === 9 },
+      onOk: async () => {
+        setStatusChangingId(row.id)
+        try {
+          await staffApi.updateStaffStatus(row.id, { status: nextStatus })
+          message.success(`人员已${action}`)
+          await fetchList()
+        } catch {
+          // 错误提示由拦截器统一处理
+        } finally {
+          setStatusChangingId(undefined)
+        }
+      },
+    })
+  }
+
+  const handleResetPassword = (row: StaffItem) => {
+    modal.confirm({
+      title: '确认重置该人员的登录密码？',
+      content: `人员：${row.name}。重置后，系统会通过短信将随机 6 位密码（数字 + 大写字母）下发到该人员预留手机号，请确认手机号可正常接收短信。`,
+      okText: '确认重置',
+      cancelText: '取消',
+      onOk: async () => {
+        setResettingPasswordId(row.id)
+        try {
+          await staffApi.resetStaffPassword(row.id)
+          message.success('密码已重置，随机 6 位密码将通过短信下发到该人员手机号')
+        } catch {
+          // 错误提示由拦截器统一处理
+        } finally {
+          setResettingPasswordId(undefined)
+        }
+      },
+    })
   }
 
   const handleDelete = (row: StaffItem) => {
@@ -172,15 +218,33 @@ export default function StaffList() {
     {
       title: '操作',
       key: 'action',
-      width: 200,
+      width: 320,
       render: (_: unknown, row: StaffItem) => (
-        <Space size={4}>
+        <Space size={4} wrap>
           <Button size="small" onClick={() => navigate(`/staff/${row.id}`)}>查看</Button>
           <Button size="small" onClick={() => navigate(`/staff/${row.id}/edit`)}>编辑</Button>
           <Button
             size="small"
+            loading={resettingPasswordId === row.id}
+            disabled={statusChangingId === row.id || deletingId === row.id}
+            onClick={() => handleResetPassword(row)}
+          >
+            重置密码
+          </Button>
+          <Button
+            size="small"
+            danger={row.status === 1}
+            loading={statusChangingId === row.id}
+            disabled={deletingId === row.id || resettingPasswordId === row.id}
+            onClick={() => handleStatusChange(row)}
+          >
+            {row.status === 1 ? '停用' : '启用'}
+          </Button>
+          <Button
+            size="small"
             danger
             loading={deletingId === row.id}
+            disabled={statusChangingId === row.id || resettingPasswordId === row.id}
             onClick={() => handleDelete(row)}
           >
             删除

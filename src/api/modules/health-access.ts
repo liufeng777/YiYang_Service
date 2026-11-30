@@ -6,12 +6,24 @@ export const HEALTH_ACCESS_STATUS_MAP: Record<number, string> = {
   1: '待处理', 2: '管理拒绝', 3: '待健管师确认', 4: '健管师拒绝', 5: '已接入',
 }
 
+/** 全局 StatusTag 色调：待处理提醒、待确认信息、拒绝风险、已接入成功。 */
+export const HEALTH_ACCESS_STATUS_COLOR_MAP: Record<number, string> = {
+  1: 'orange', 2: 'red', 3: 'blue', 4: 'red', 5: 'green',
+}
+
+export interface HealthAccessFollowupRecord {
+  content?: string
+  created_at?: number
+  op_name?: string
+  operator?: string
+}
+
 export interface HealthAccessItem extends ApiData {
   apply_code: string,
   created_at: number,
   demand_desc: string,
   demand_tags: string[],
-  followup_records: [],
+  followup_records: HealthAccessFollowupRecord[],
   health_intent: string,
   id: number,
   institution_id: number,

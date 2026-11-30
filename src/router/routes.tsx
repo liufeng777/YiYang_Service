@@ -151,6 +151,11 @@ export const routes: RouteConfig[] = [
         meta: { title: '健康会员列表' },
         component: lazy(() => import('@/pages/member/list')),
       },
+      {
+        path: ':id',
+        meta: { title: '健康会员详情', hideInMenu: true },
+        component: lazy(() => import('@/pages/member/access-detail')),
+      },
     ],
   },
   // {
