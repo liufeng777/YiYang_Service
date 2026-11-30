@@ -1,12 +1,7 @@
-/**
- * 工作台数值读取器
- * 按配置中的 OverviewFieldKey 从 GET /dashboard/overview 取数，
- * 避免用指标文案标签做模糊匹配导致口径错乱（如「待审核服务订单」误匹配「订单」）
- */
+/** 按明确字段路径读取 overview，避免不同业务计数混用。 */
 import type { DashboardOverview } from '@/api/modules/workbench'
 import type { OverviewFieldKey } from './types'
 
-/** 字段键 → 取值函数（前端仅读取接口已返回的字段） */
 const OVERVIEW_READERS: Record<
   OverviewFieldKey,
   (overview: DashboardOverview) => number | string
@@ -21,12 +16,26 @@ const OVERVIEW_READERS: Record<
   'dashboard.act_summary.capacity_total': (o) => o.dashboard?.act_summary?.capacity_total ?? 0,
   'dashboard.act_summary.registered_total': (o) => o.dashboard?.act_summary?.registered_total ?? 0,
   'dashboard.act_summary.reg_rate': (o) => o.dashboard?.act_summary?.reg_rate ?? '0.0%',
+  'workbench.orders.count': (o) => o.workbench?.orders?.count ?? 0,
+  'workbench.orders.done_count': (o) => o.workbench?.orders?.done_count ?? 0,
+  'workbench.plans.count': (o) => o.workbench?.plans?.count ?? 0,
+  'workbench.plans.done_count': (o) => o.workbench?.plans?.done_count ?? 0,
+  'workbench.warnings.count': (o) => o.workbench?.warnings?.count ?? 0,
+  'workbench.warnings.done_count': (o) => o.workbench?.warnings?.done_count ?? 0,
+  'workbench.access.count': (o) => o.workbench?.access?.count ?? 0,
+  'workbench.access.done_count': (o) => o.workbench?.access?.done_count ?? 0,
+  'workbench.appointments.count': (o) => o.workbench?.appointments?.count ?? 0,
+  'workbench.appointments.done_count': (o) => o.workbench?.appointments?.done_count ?? 0,
+  'workbench.followups.count': (o) => o.workbench?.followups?.count ?? 0,
+  'workbench.followups.done_count': (o) => o.workbench?.followups?.done_count ?? 0,
+  'workbench.work_orders.count': (o) => o.workbench?.work_orders?.count ?? 0,
+  'workbench.work_orders.done_count': (o) => o.workbench?.work_orders?.done_count ?? 0,
+  'workbench.managed_members.managed_total': (o) => o.workbench?.managed_members?.managed_total ?? 0,
+  'workbench.managed_members.high_risk_count': (o) => o.workbench?.managed_members?.high_risk_count ?? 0,
+  'workbench.managed_members.new_received_count': (o) => o.workbench?.managed_members?.new_received_count ?? 0,
+  'workbench.managed_members.uncontacted_count': (o) => o.workbench?.managed_members?.uncontacted_count ?? 0,
 }
 
-/**
- * 读取 overview 字段值
- * @returns 未配置 key 或接口数据未就绪时返回 undefined（展示为「-」）
- */
 export function readOverviewField(
   key: OverviewFieldKey | undefined,
   overview?: DashboardOverview,
@@ -35,7 +44,6 @@ export function readOverviewField(
   return OVERVIEW_READERS[key](overview)
 }
 
-/** 格式化展示值：无数据来源 / 未加载时统一显示「-」 */
 export function formatOverviewValue(
   key: OverviewFieldKey | undefined,
   overview?: DashboardOverview,

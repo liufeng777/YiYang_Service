@@ -1,5 +1,4 @@
 import { http } from '@/utils/request'
-import type { PageResult } from '@/types/api'
 
 export interface DashboardWorkOrderSummary {
   aborted: number
@@ -48,40 +47,120 @@ export interface DashboardRecentActivity {
   title: string
 }
 
-/** GET /v1/staff/dashboard/overview 最新返回结构。 */
+/** 医生待审核订单；条目字段按接口实际返回可选，避免空数组场景过度约束。 */
+export interface WorkbenchOrderItem {
+  id?: number
+  order_id?: number
+  order_no?: string
+  member_id?: number
+  member_name?: string
+  service_name?: string
+}
+
+/** 方案初审 / 复核任务。 */
+export interface WorkbenchPlanItem {
+  id?: number
+  plan_id?: number
+  member_id?: number
+  member_name?: string
+  title?: string
+  plan_name?: string
+  health_intent?: string
+  status?: number
+  audit_status?: number
+}
+
+export interface DashboardWarningItem {
+  id?: number
+  warning_id?: number
+  member_id?: number
+  member_name?: string
+  severity?: number
+  title?: string
+  warning_status?: number
+}
+
+export interface WorkbenchWorkOrderItem {
+  work_order_id: number
+  work_order_no?: string
+  member_id?: number
+  member_name?: string
+  service_name?: string
+  assigned_staff_name?: string
+  expect_staff_name?: string
+  expected_start_at?: number
+  wo_status?: number
+}
+
+export interface WorkbenchFollowupItem {
+  followup_id: number
+  followup_type?: number
+  member_id?: number
+  member_name?: string
+  plan_time?: number
+  status?: number
+  warning_id?: number
+}
+
+/** 预约 / 接待条目当前响应为空，保留通用任务字段供后续列表渲染。 */
+export interface WorkbenchAppointmentItem {
+  id?: number
+  appointment_id?: number
+  member_id?: number
+  member_name?: string
+  title?: string
+  appointment_time?: number
+  status?: number
+}
+
+export interface WorkbenchTaskGroup<T> {
+  /** 当前待处理任务数。 */
+  count: number
+  /** 已完成任务数。 */
+  done_count: number
+  items: T[]
+}
+
+export interface WorkbenchPlanGroup extends WorkbenchTaskGroup<WorkbenchPlanItem> {
+  /** 1-健管师初审；2-医生复核。 */
+  audit_status: 1 | 2
+}
+
+export interface WorkbenchManagedMembers {
+  high_risk_count: number
+  managed_total: number
+  new_received_count: number
+  uncontacted_count: number
+}
+
+/** GET /v1/staff/dashboard/overview：管理员返回 dashboard，业务岗位返回 workbench。 */
 export interface DashboardOverview {
-  dashboard: {
+  dashboard?: {
     act_summary: DashboardActivitySummary
     staff_load: DashboardStaffLoad[]
     wo_summary: DashboardWorkOrderSummary
     wo_trend: DashboardWorkOrderTrend
   }
+  workbench?: {
+    orders?: WorkbenchTaskGroup<WorkbenchOrderItem>
+    plans?: WorkbenchPlanGroup
+    warnings?: WorkbenchTaskGroup<DashboardWarningItem>
+    access?: WorkbenchTaskGroup<WorkbenchAppointmentItem>
+    appointments?: WorkbenchTaskGroup<WorkbenchAppointmentItem>
+    followups?: WorkbenchTaskGroup<WorkbenchFollowupItem>
+    managed_members?: WorkbenchManagedMembers
+    work_orders?: WorkbenchTaskGroup<WorkbenchWorkOrderItem>
+  }
   /** 数据日期，Unix 秒时间戳。 */
   date: number
   institution: number
   recent_activities: DashboardRecentActivity[]
+  /** dashboard-管理员；workbench-医生、健管师等业务岗位。 */
   role: string
   staff_id: number
   staff_name: string
 }
 
-export interface DashboardWarningItem {
-  id: number
-  member_id: number
-  member_name: string
-  severity: number
-  title: string
-  warning_status: number
-}
-
 export function getOverview(params?: { staff_id?: number }) {
   return http.get<DashboardOverview>('/v1/staff/dashboard/overview', { ...params })
-}
-
-export function getWarnings(params?: { page?: number; page_size?: number; severity?: number }) {
-  return http.get<PageResult<DashboardWarningItem>>('/v1/staff/dashboard/warnings', {
-    page: 1,
-    page_size: 5,
-    ...params,
-  })
 }

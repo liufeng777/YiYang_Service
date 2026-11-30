@@ -3,6 +3,21 @@
  */
 
 .workbench-page {
+  &__task-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: @spacing-md;
+    margin-top: @spacing-md;
+
+    .wb-list__row {
+      flex-wrap: wrap;
+    }
+
+    .wb-list__left {
+      flex: 1 1 100%;
+    }
+  }
+
   &__panels {
     display: grid;
     grid-template-columns: 1.6fr 1fr;
@@ -99,9 +114,27 @@
   padding: @spacing-lg;
   .card-surface();
 
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: @spacing-sm;
+    margin-bottom: @spacing-sm;
+
+    .wb-panel__title {
+      margin-bottom: 0;
+    }
+  }
+
   &__title {
     .text-title-card();
     margin-bottom: @spacing-sm;
+  }
+
+  &__link {
+    flex: 0 0 auto;
+    color: @color-login-cta;
+    font-size: @font-size-auxiliary;
   }
 }
 

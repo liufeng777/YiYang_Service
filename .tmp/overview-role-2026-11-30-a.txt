@@ -1,0 +1,172 @@
+"data": {
+        "date": 1795968000,
+        "institution": 3,
+        "recent_activities": [
+            {
+                "activity_id": 42,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/f97483f3-0eab-4cc0-a344-b439dae07487.png",
+                "end_date": 1795968000,
+                "location": "金秋时节，金桔采摘",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795708800,
+                "status": 2,
+                "target_crowd": "60岁以上长者",
+                "title": "金桔采摘活动"
+            },
+            {
+                "activity_id": 41,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/031addbe-3915-493a-8a88-99a353cbf1c7.jpg",
+                "end_date": 1795881600,
+                "location": "关爱老年人膝关节健康",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795708800,
+                "status": 2,
+                "target_crowd": "全体会员",
+                "title": "膝关节康复义诊"
+            },
+            {
+                "activity_id": 43,
+                "activity_type": 4,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/2b937b77-c7e1-4ac4-bbe4-b04c2e543277.webp",
+                "end_date": 1795881600,
+                "location": "",
+                "max_participants": 20,
+                "registered_count": 1,
+                "start_date": 1795622400,
+                "status": 2,
+                "target_crowd": "全体健康会员",
+                "title": "重阳登高健康行"
+            },
+            {
+                "activity_id": 35,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/fd8f5cb9-d041-43ac-ad3f-8185cb29480d.png",
+                "end_date": 1794844800,
+                "location": "金桔满园，邀请您一起参与",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795104000,
+                "status": 2,
+                "target_crowd": "60岁以上长者",
+                "title": "金秋金桔采摘活动"
+            },
+            {
+                "activity_id": 34,
+                "activity_type": 2,
+                "cover_image": "",
+                "end_date": 1793980800,
+                "location": "乐享银龄旅游，快乐无限，我觉得这样真的不错哟，",
+                "max_participants": 20,
+                "registered_count": 1,
+                "start_date": 1793808000,
+                "status": 2,
+                "target_crowd": "全体会员",
+                "title": "牙科义诊"
+            }
+        ],
+        "role": "workbench",
+        "staff_id": 12,
+        "staff_name": "王慧敏",
+        "workbench": {
+            "access": {
+                "count": 0,
+                "done_count": 0,
+                "items": []
+            },
+            "appointments": {
+                "count": 0,
+                "done_count": 0,
+                "items": []
+            },
+            "followups": {
+                "count": 2,
+                "done_count": 0,
+                "items": [
+                    {
+                        "followup_id": 12,
+                        "followup_type": 1,
+                        "member_id": 20,
+                        "member_name": "徐超",
+                        "plan_time": 1795761343,
+                        "status": 1,
+                        "warning_id": 0
+                    },
+                    {
+                        "followup_id": 14,
+                        "followup_type": 1,
+                        "member_id": 19,
+                        "member_name": "金林",
+                        "plan_time": 1796016106,
+                        "status": 1,
+                        "warning_id": 0
+                    }
+                ]
+            },
+            "managed_members": {
+                "high_risk_count": 0,
+                "managed_total": 1,
+                "new_received_count": 0,
+                "uncontacted_count": 1
+            },
+            "plans": {
+                "audit_status": 1,
+                "count": 0,
+                "done_count": 0,
+                "items": []
+            },
+            "work_orders": {
+                "count": 4,
+                "done_count": 0,
+                "items": [
+                    {
+                        "assigned_staff_name": "陈美民",
+                        "expect_staff_name": "陈美民",
+                        "expected_start_at": 1794358800,
+                        "member_id": 3,
+                        "member_name": "王桂梅",
+                        "service_name": "康复理疗训练",
+                        "wo_status": 4,
+                        "work_order_id": 18,
+                        "work_order_no": "WO202611112A3AA7A2"
+                    },
+                    {
+                        "assigned_staff_name": "陈美民",
+                        "expect_staff_name": "陈美民",
+                        "expected_start_at": 1794362400,
+                        "member_id": 1,
+                        "member_name": "张桂花",
+                        "service_name": "居家基础照护",
+                        "wo_status": 3,
+                        "work_order_id": 17,
+                        "work_order_no": "WO202611113BA25035"
+                    },
+                    {
+                        "assigned_staff_name": "陈美民",
+                        "expect_staff_name": "陈美民",
+                        "expected_start_at": 1794380400,
+                        "member_id": 1,
+                        "member_name": "张桂花",
+                        "service_name": "居家基础照护",
+                        "wo_status": 3,
+                        "work_order_id": 16,
+                        "work_order_no": "WO20261111D509553D"
+                    },
+                    {
+                        "assigned_staff_name": "测试删除staff",
+                        "expect_staff_name": "",
+                        "expected_start_at": 1795046400,
+                        "member_id": 1,
+                        "member_name": "张桂花",
+                        "service_name": "居家基础照护",
+                        "wo_status": 2,
+                        "work_order_id": 20,
+                        "work_order_no": "WO2026111812923308"
+                    }
+                ]
+            }
+        }
+    }

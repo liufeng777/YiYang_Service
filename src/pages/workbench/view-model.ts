@@ -1,16 +1,15 @@
-/**
- * 工作台视图模型
- * 把岗位模板配置 + overview / warnings 接口数据 + 当前用户权限，
- * 合成为可直接渲染的配置。
- * - 指标 / 横幅 / 面板 / 统计行按权限过滤
- * - Admin 人员负荷、近期活动、健康预警分别使用真实接口数据
- * - 工单趋势按接口 values 归一化为柱状高度，保留原值用于悬浮提示
- */
+/** 将角色模板、overview 与权限合成为工作台展示配置。 */
 import type {
   DashboardOverview,
   DashboardRecentActivity,
   DashboardStaffLoad,
   DashboardWarningItem,
+  WorkbenchAppointmentItem,
+  WorkbenchFollowupItem,
+  WorkbenchOrderItem,
+  WorkbenchPlanGroup,
+  WorkbenchPlanItem,
+  WorkbenchWorkOrderItem,
 } from '@/api/modules/workbench'
 import { maskName } from '@/components/SensitiveText'
 import { hasAnyPermission } from '@/router/menu'
@@ -24,31 +23,91 @@ import type {
   WorkbenchConfig,
 } from './types'
 
-/** 预警等级文案（health_warnings.severity）。 */
 const SEVERITY_TEXT: Record<number, string> = { 1: '低风险', 2: '中风险', 3: '高风险' }
-
 const POSITION_TEXT: Record<string, string> = {
-  Admin: '医护管理员',
-  Doctor: '执业医师',
-  HealthMgr: '健管师',
-  Caregiver: '照护人员',
+  Admin: '医护管理员', Doctor: '执业医师', HealthMgr: '健管师', Caregiver: '照护人员',
+}
+const WO_STATUS_TEXT: Record<number, string> = {
+  1: '待派单', 2: '待接单', 3: '待服务', 4: '服务中', 5: '已完成', 8: '已取消', 9: '已终止',
 }
 
-/** 预警清单 → 主面板列表项。 */
-export function warningToListItem(warning: DashboardWarningItem): ListItem {
+function memberText(memberName?: string, memberId?: number) {
+  if (memberName) return maskName(memberName)
+  return memberId != null ? `会员 #${memberId}` : '会员未提供'
+}
+
+export function orderToListItem(order: WorkbenchOrderItem): ListItem {
   return {
-    title: warning.title || '健康预警',
-    info: warning.member_name ? maskName(warning.member_name) : `会员 #${warning.member_id}`,
-    tag: SEVERITY_TEXT[warning.severity] ?? '待核实',
-    tone: warning.severity >= 2 ? 'danger' : 'muted',
+    title: order.service_name || order.order_no || '待审核订单',
+    info: [memberText(order.member_name, order.member_id), order.service_name ? order.order_no : '']
+      .filter(Boolean).join(' · '),
+    tag: '待审核',
+    tone: 'danger',
   }
 }
 
-/** 近期活动 → 主面板列表项。 */
+export function planToListItem(plan: WorkbenchPlanItem, group?: WorkbenchPlanGroup): ListItem {
+  return {
+    title: plan.plan_name || plan.title || plan.health_intent || '健康方案',
+    info: memberText(plan.member_name, plan.member_id),
+    tag: group?.audit_status === 1 ? '待初审' : '待复核',
+    tone: 'danger',
+  }
+}
+
+export function warningToListItem(warning: DashboardWarningItem): ListItem {
+  const severity = warning.severity ?? 0
+  return {
+    title: warning.title || '健康预警',
+    info: memberText(warning.member_name, warning.member_id),
+    tag: SEVERITY_TEXT[severity] ?? '待处置',
+    tone: severity >= 2 ? 'danger' : 'muted',
+  }
+}
+
+export function followupToListItem(followup: WorkbenchFollowupItem): ListItem {
+  const planTime = followup.plan_time
+    ? formatDateTime(followup.plan_time * 1000, 'MM-DD HH:mm')
+    : '时间待定'
+  return {
+    title: `随访任务 #${followup.followup_id}`,
+    info: `${memberText(followup.member_name, followup.member_id)} · ${planTime}`,
+    tag: followup.status === 1 ? '待随访' : '待处理',
+    tone: followup.status === 1 ? 'danger' : 'muted',
+  }
+}
+
+export function workOrderToListItem(workOrder: WorkbenchWorkOrderItem): ListItem {
+  const staffName = workOrder.assigned_staff_name || workOrder.expect_staff_name
+  const expectedAt = workOrder.expected_start_at
+    ? formatDateTime(workOrder.expected_start_at * 1000, 'MM-DD HH:mm')
+    : '时间待定'
+  return {
+    title: workOrder.service_name || workOrder.work_order_no || '服务工单',
+    info: [memberText(workOrder.member_name, workOrder.member_id), staffName, expectedAt]
+      .filter(Boolean).join(' · '),
+    tag: WO_STATUS_TEXT[workOrder.wo_status ?? 0] ?? '待处理',
+    tone: [1, 2, 3].includes(workOrder.wo_status ?? 0) ? 'danger' : 'muted',
+  }
+}
+
+export function appointmentToListItem(
+  appointment: WorkbenchAppointmentItem,
+  source: 'appointments' | 'access',
+): ListItem {
+  const appointmentAt = appointment.appointment_time
+    ? formatDateTime(appointment.appointment_time * 1000, 'MM-DD HH:mm')
+    : '时间待定'
+  return {
+    title: appointment.title || (source === 'access' ? '到访接待' : '预约到访'),
+    info: `${memberText(appointment.member_name, appointment.member_id)} · ${appointmentAt}`,
+    tag: '待处理',
+    tone: 'muted',
+  }
+}
+
 export function activityToListItem(activity: DashboardRecentActivity): ListItem {
-  const date = activity.start_date
-    ? formatDateTime(activity.start_date * 1000, 'MM-DD')
-    : '日期待定'
+  const date = activity.start_date ? formatDateTime(activity.start_date * 1000, 'MM-DD') : '日期待定'
   const detail = activity.location || activity.target_crowd || '健康活动'
   return {
     title: activity.title || '健康活动',
@@ -60,7 +119,6 @@ export function activityToListItem(activity: DashboardRecentActivity): ListItem 
   }
 }
 
-/** 人员负荷 → 主面板列表项，仅在人员管理权限下调用。 */
 export function staffLoadToListItem(staff: DashboardStaffLoad): ListItem {
   const position = POSITION_TEXT[staff.position] ?? staff.position ?? '未设置岗位'
   return {
@@ -71,39 +129,49 @@ export function staffLoadToListItem(staff: DashboardStaffLoad): ListItem {
   }
 }
 
-/** 按面板数据源生成列表；主面板无权限时整项剔除。 */
+/** 面板只从 overview 取数，不再合并独立预警接口。 */
 export function buildMain(
   main: MainPanelConfig | undefined,
   overview: DashboardOverview | undefined,
-  warnings: DashboardWarningItem[],
   permissions: string[],
 ): MainPanelConfig | undefined {
   if (!main || !hasAnyPermission(main.permissions, permissions)) return undefined
+  const workbench = overview?.workbench
+  let items: ListItem[] = []
 
-  if (main.source === 'warnings') {
-    return {
-      ...main,
-      items: warnings.map(warningToListItem),
-      emptyText: main.emptyText ?? '暂无待处置预警',
-    }
+  switch (main.source) {
+    case 'orders':
+      items = (workbench?.orders?.items ?? []).slice(0, 5).map(orderToListItem)
+      break
+    case 'plans':
+      items = (workbench?.plans?.items ?? []).slice(0, 5)
+        .map((plan) => planToListItem(plan, workbench?.plans))
+      break
+    case 'warnings':
+      items = (workbench?.warnings?.items ?? []).slice(0, 5).map(warningToListItem)
+      break
+    case 'followups':
+      items = (workbench?.followups?.items ?? []).slice(0, 5).map(followupToListItem)
+      break
+    case 'workOrders':
+      items = (workbench?.work_orders?.items ?? []).slice(0, 5).map(workOrderToListItem)
+      break
+    case 'appointments':
+    case 'access':
+      items = (workbench?.[main.source]?.items ?? []).slice(0, 5)
+        .map((item) => appointmentToListItem(item, main.source as 'appointments' | 'access'))
+      break
+    case 'activities':
+      items = (overview?.recent_activities ?? []).slice(0, 5).map(activityToListItem)
+      break
+    case 'staffLoad':
+      items = (overview?.dashboard?.staff_load ?? []).slice(0, 8).map(staffLoadToListItem)
+      break
   }
 
-  if (main.source === 'activities') {
-    return {
-      ...main,
-      items: (overview?.recent_activities ?? []).slice(0, 5).map(activityToListItem),
-      emptyText: main.emptyText ?? '暂无近期活动',
-    }
-  }
-
-  return {
-    ...main,
-    items: (overview?.dashboard?.staff_load ?? []).slice(0, 8).map(staffLoadToListItem),
-    emptyText: main.emptyText ?? '暂无人员工作数据',
-  }
+  return { ...main, items, emptyText: main.emptyText ?? '暂无数据' }
 }
 
-/** 右侧面板：统计行按权限过滤并取 overview 数值，趋势使用真实 labels / values。 */
 export function buildSide(
   side: StatsPanelConfig | TrendPanelConfig | undefined,
   overview: DashboardOverview | undefined,
@@ -130,7 +198,6 @@ export function buildSide(
   const bars = values.map((value, index) => ({
     label: labels[index] ?? `第 ${index + 1} 天`,
     value,
-    // 有数值时保留最小可见高度；0 值仍保持为空，避免误导。
     height: maxValue > 0 && value > 0 ? Math.max((value / maxValue) * 100, 4) : 0,
   }))
   const footnote = labels.length > 0
@@ -140,29 +207,27 @@ export function buildSide(
   return { ...side, stats, bars, footnote }
 }
 
-/** 用真实接口数据 + 角色模板 + 权限过滤生成最终展示配置。 */
 export function applyRealData(
   config: WorkbenchConfig,
   overview: DashboardOverview | undefined,
-  warnings: DashboardWarningItem[],
   permissions: string[],
 ): WorkbenchConfig {
   const bannerCount = readOverviewField(config.banner?.key, overview)
   const numericBannerCount = Number(bannerCount)
-  const banner =
-    config.banner &&
+  const banner = config.banner &&
     hasAnyPermission(config.banner.permissions, permissions) &&
-    bannerCount !== undefined &&
-    Number.isFinite(numericBannerCount) &&
-    numericBannerCount > 0
-      ? { ...config.banner, count: numericBannerCount }
-      : undefined
+    bannerCount !== undefined && Number.isFinite(numericBannerCount) && numericBannerCount > 0
+    ? { ...config.banner, count: numericBannerCount }
+    : undefined
 
   const metrics = config.metrics
     .filter((metric) => hasAnyPermission(metric.permissions, permissions))
     .map((metric) => ({ ...metric, value: formatOverviewValue(metric.key, overview) }))
 
-  // 首选面板无权限时使用岗位模板声明的回退面板，不会突破权限边界。
+  const panels = config.panels
+    ?.map((panel) => buildMain(panel, overview, permissions))
+    .filter((panel): panel is MainPanelConfig => Boolean(panel))
+
   const main = config.main && hasAnyPermission(config.main.permissions, permissions)
     ? config.main
     : config.fallbackMain
@@ -171,7 +236,8 @@ export function applyRealData(
     ...config,
     banner,
     metrics,
-    main: buildMain(main, overview, warnings, permissions),
+    panels,
+    main: buildMain(main, overview, permissions),
     side: buildSide(config.side, overview, permissions),
   }
 }
