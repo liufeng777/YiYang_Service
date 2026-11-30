@@ -1,8 +1,8 @@
 /**
  * 工作台
  * - 模板由登录用户岗位（positionCode）决定，见 configs.ts 模板注册表
- * - 数值取自 GET /dashboard/overview（今日工作概览），字段按配置 key 读取（见 fields.ts）
- * - 列表面板取自 GET /dashboard/warnings（首页预警快捷清单）
+ * - 工单、活动、人员负荷取自 GET /dashboard/overview 最新结构
+ * - 仅医生 / 健管师等配置了预警面板的角色请求 GET /dashboard/warnings
  * - 指标 / 横幅 / 面板 / 快捷入口均按权限码过滤，见 view-model.ts：
  *   无对应页面权限的项不展示，保证「进入处理」跳转的页面用户都有权访问
  */
@@ -43,8 +43,14 @@ export default function Workbench() {
   const permissions = useUserStore((state) => state.userInfo?.permissions ?? EMPTY_PERMISSIONS)
   const [overview, setOverview] = useState<DashboardOverview>()
   const [warnings, setWarnings] = useState<DashboardWarningItem[]>([])
-  /** 无健康预警查看权限时不请求预警清单（后端会返回 403） */
-  const canViewWarnings = hasAnyPermission([PERMISSIONS.WARN_VIEW], permissions)
+  const baseConfig = useMemo(() => {
+    const positionCode = userInfo?.positionCode
+    return (positionCode && workbenchConfigs[positionCode]) || defaultWorkbenchConfig
+  }, [userInfo?.positionCode])
+  const needsWarnings = [baseConfig.main, baseConfig.fallbackMain]
+    .some((panel) => panel?.source === 'warnings')
+  /** 角色模板不使用预警或用户无权限时，均不请求预警清单。 */
+  const canViewWarnings = needsWarnings && hasAnyPermission([PERMISSIONS.WARN_VIEW], permissions)
 
   useEffect(() => {
     workbenchApi
@@ -56,13 +62,12 @@ export default function Workbench() {
       .getWarnings()
       .then((res) => setWarnings(res.list.slice(0, 5)))
       .catch(() => undefined)
-  }, [canViewWarnings])
+  }, [canViewWarnings, userInfo?.id])
 
-  const config = useMemo(() => {
-    const positionCode = userInfo?.positionCode
-    const base = (positionCode && workbenchConfigs[positionCode]) || defaultWorkbenchConfig
-    return applyRealData(base, overview, warnings, permissions)
-  }, [userInfo?.positionCode, overview, warnings, permissions])
+  const config = useMemo(
+    () => applyRealData(baseConfig, overview, warnings, permissions),
+    [baseConfig, overview, warnings, permissions],
+  )
 
   const title = config.greeting
     ? `${greetingWord()}，${userInfo?.nickname || '用户'}`

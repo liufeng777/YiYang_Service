@@ -446,6 +446,16 @@ export const routes: RouteConfig[] = [
         component: lazy(() => import('@/pages/staff/create')),
       },
       {
+        path: ':id/edit',
+        meta: { title: '编辑人员', hideInMenu: true },
+        component: lazy(() => import('@/pages/staff/edit')),
+      },
+      {
+        path: ':id/authorize',
+        meta: { title: '配置服务授权', hideInMenu: true },
+        component: lazy(() => import('@/pages/staff/authorize')),
+      },
+      {
         path: ':id',
         meta: { title: '人员详情', hideInMenu: true },
         component: lazy(() => import('@/pages/staff/detail')),

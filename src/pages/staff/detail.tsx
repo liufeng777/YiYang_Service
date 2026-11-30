@@ -1,26 +1,22 @@
 /**
  * 人员管理 - 人员详情
- * 设计稿：专业服务人员.png（Tabs：基本信息/执业资质/服务授权）、普通人员.png（单页）
+ * 设计稿：专业医护人员.png（Tabs：基本信息/执业资质/服务授权）、普通人员.png（单页）
  * 已对接：
  * - GET /api/v1/staff/staffs/:id              人员详情（含 services 授权服务对象数组）
  * - GET /api/v1/staff/staffs/:id/credentials  执业资质列表（§7.3）
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Segmented, Spin } from 'antd'
+import { App, Button, Segmented, Space, Spin } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { staffApi } from '@/api'
 import type { CredentialItem, StaffDetail as StaffDetailData } from '@/api/modules/staff'
+import { STAFF_TYPE_MAP } from './shared'
 import './index.less'
 
 const PRO_TABS = ['基本信息', '执业资质', '服务授权']
-
-const STAFF_TYPE_MAP: Record<number, string> = {
-  1: '本端协同人员',
-  2: '小程序服务人员',
-}
 
 const CREDENTIAL_AUDIT_MAP: Record<number, string> = {
   0: '待审核',
@@ -31,6 +27,7 @@ const CREDENTIAL_AUDIT_MAP: Record<number, string> = {
 export default function StaffDetail() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
+  const { message, modal } = App.useApp()
   const [tab, setTab] = useState('基本信息')
   const [detail, setDetail] = useState<StaffDetailData | null>(null)
   const [credentials, setCredentials] = useState<CredentialItem[]>([])
@@ -62,30 +59,59 @@ export default function StaffDetail() {
   const isPro = detail?.staff_type === 2
   const positionName = detail?.position_name
 
+  const handleDelete = () => {
+    if (!detail) return
+    modal.confirm({
+      title: '确认删除该人员？',
+      content: `人员：${detail.name}。删除后不可恢复，请谨慎操作。`,
+      okText: '确认删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await staffApi.deleteStaff(detail.id)
+          message.success('人员已删除')
+          navigate('/staff')
+        } catch {
+          // 错误提示由拦截器统一处理
+        }
+      },
+    })
+  }
+
   const baseFields = detail
     ? [
         { label: '姓名', value: <SensitiveText plain type="name" value={detail.name} /> },
+        {
+          label: '性别',
+          value: detail.gender !== undefined ? staffApi.STAFF_GENDER_MAP[detail.gender] ?? '-' : '-',
+        },
         { label: '手机号', value: <SensitiveText plain type="phone" value={detail.phone} /> },
         { label: '身份证号', value: <SensitiveText plain type="idCard" value={detail.id_card} /> },
         { label: '岗位', value: positionName || detail.title || '-' },
         { label: '人员类型', value: STAFF_TYPE_MAP[detail.staff_type] ?? '-' },
-        { label: '排班次数', value: detail.schedule_count != null ? String(detail.schedule_count) : '-' },
       ]
     : []
 
   return (
     <div className="staff-page">
       <PageContainer
-        title={isPro ? '专业服务人员详情' : '普通用户详情'}
+        title={isPro ? '专业医护人员详情' : '普通用户详情'}
         description={
           isPro
             ? '查看人员关系、人员角色、执业资质、服务授权、审核记录和派单资格'
             : '单页查看基础信息和账号状态'
         }
-        extra={<Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/staff')}>返回人员列表</Button>}
+        extra={
+          <Space wrap>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/staff')}>返回人员列表</Button>
+            <Button onClick={() => navigate(`/staff/${detail?.id}/edit`)} disabled={!detail}>编辑</Button>
+            <Button danger onClick={handleDelete} disabled={!detail}>删除</Button>
+          </Space>
+        }
       >
         <Spin spinning={loading}>
-          {/* 专业服务人员 Tabs */}
+          {/* 专业医护人员 Tabs */}
           {isPro && (
             <div className="staff-detail__tabs">
               <Segmented value={tab} onChange={(v) => setTab(v as string)} options={PRO_TABS} block />
@@ -104,11 +130,11 @@ export default function StaffDetail() {
                       <span className="status-tag status-tag--blue">{positionName}</span>
                     )}
                     <span className="status-tag status-tag--green">
-                      {STAFF_TYPE_MAP[detail.staff_type] ?? '-'}
+                      {detail.referral_code}
                     </span>
                   </div>
                   <div className="staff-profile__meta">
-                    <SensitiveText plain type="phone" value={detail.phone} /> · 机构 #{detail.institution_id}
+                    <SensitiveText plain type="phone" value={detail.phone} /> · 机构 #{detail.institution_name}
                   </div>
                 </div>
               </div>
@@ -137,7 +163,7 @@ export default function StaffDetail() {
               <div className="staff-card__title">基础信息</div>
               <div className="staff-card__sub">
                 {isPro
-                  ? '专业服务人员的实名信息、人员角色和任职关系'
+                  ? '专业医护人员的实名信息、人员角色和任职关系'
                   : '普通人员仅维护账号与患者管理所需信息'}
               </div>
               <div className="staff-field-grid">
@@ -186,7 +212,12 @@ export default function StaffDetail() {
                   <div className="staff-card__title">服务授权</div>
                   <div className="staff-card__sub">查看该人员已授权的机构服务项目</div>
                 </div>
-                <span className="staff-text--muted">共 {detail.services?.length ?? 0} 项</span>
+                <Space>
+                  <span className="staff-text--muted">共 {detail.services?.length ?? 0} 项</span>
+                  <Button type="primary" onClick={() => navigate(`/staff/${detail.id}/authorize`)}>
+                    配置服务授权
+                  </Button>
+                </Space>
               </div>
               <div className="staff-field">
                 <div className="staff-field__label">已授权项目</div>

@@ -12,10 +12,13 @@ export interface ServiceSimpleItem {
 export interface StaffItem {
   id: number
   institution_id: number
+  institution_name: string
   position_code?: string
   position_name?: string
   staff_type: number
   name: string
+  /** 0-未知 1-男 2-女。 */
+  gender?: number
   phone: string
   avatar_url: string
   title: string
@@ -31,6 +34,17 @@ export interface StaffDetail extends StaffItem {
   /** 已授权服务，替代原 service_ids 数字数组。 */
   services?: ServiceSimpleItem[]
 }
+
+export const STAFF_GENDER_MAP: Record<number, string> = {
+  0: '未知',
+  1: '男',
+  2: '女',
+}
+
+export const STAFF_GENDER_OPTIONS = Object.entries(STAFF_GENDER_MAP).map(([value, label]) => ({
+  value: Number(value),
+  label,
+}))
 
 /** 按手机号查询人员结果。 */
 export interface StaffSearchItem {
@@ -85,6 +99,8 @@ export function createStaff(data: Partial<StaffItem> & {
   gender?: number
   id_card?: string
   position_code?: string
+  /** 新增专业服务人员时选择的服务项目 ID。 */
+  service_ids?: number[]
 }) {
   return http.post<StaffItem>('/v1/staff/staffs', data)
 }
@@ -93,7 +109,13 @@ export function getStaffDetail(id: number | string) {
   return http.get<StaffDetail>(`/v1/staff/staffs/${id}`)
 }
 
-export function updateStaff(id: number | string, data: Partial<StaffItem>) {
+export function updateStaff(id: number | string, data: Partial<StaffItem> & {
+  password?: string
+  gender?: number
+  id_card?: string
+  /** 服务授权编辑时提交的末级服务项目 ID。 */
+  service_ids?: number[]
+}) {
   return http.put<null>(`/v1/staff/staffs/${id}`, data)
 }
 

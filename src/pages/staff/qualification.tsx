@@ -8,8 +8,8 @@ import PageContainer from '@/components/PageContainer'
 export default function StaffQualification() {
   return (
     <PageContainer
-      title="专业人员派单资格"
-      description="仅展示专业服务人员，综合校验人员关系、证照和服务项目授权"
+      title="专业医护人员派单资格"
+      description="仅展示专业医护人员，综合校验人员关系、证照和服务项目授权"
     >
       <Card variant="borderless" className="list-card table-fill">
         <Empty description="暂无数据" style={{ margin: '80px auto' }} />

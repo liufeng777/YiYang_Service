@@ -1,189 +1,246 @@
 /**
  * 各岗位工作台模板配置
- * - 模板按登录用户的 positionCode 选择（见 user store POSITIONS：
- *   Admin 医护管理员 / Doctor 执业医师 / HealthMgr 健管师 / Caregiver 照护人员）
- * - 数值统一取自 GET /api/v1/staff/dashboard/overview（今日工作概览）：
- *   配置里的 key 指定 overview 字段，见 fields.ts；未配置 key 表示接口无该口径，显示「-」
- * - 列表面板取 GET /api/v1/staff/dashboard/warnings（首页预警快捷清单）
- * - 每一项都按 permissions 过滤（对齐《协同工作台-API设计》权限码模型）：
- *   用户没有对应页面的权限时该指标 / 入口不展示，避免「进入处理」跳到 403 页面
- * - 指标体系与跳转路由一一对应：指标指向承载该类待办的列表页
+ * - 模板按登录用户的 positionCode 选择，展示内容再按 permissions 过滤
+ * - 数值取自 GET /api/v1/staff/dashboard/overview 最新结构：
+ *   工单汇总 / 工单趋势 / 活动汇总 / 近期活动 / 人员负荷
+ * - Admin 优先展示机构人员负荷；医生、健管师优先展示健康预警；
+ *   对应管理权限缺失时可回退到近期活动，避免越权展示管理数据
+ * - 健康预警列表仍取 GET /api/v1/staff/dashboard/warnings
  */
 import { POSITIONS, type PositionCode } from '@/store/modules/user'
 import { PERMISSIONS } from '@/router/routes'
-import type { WorkbenchConfig } from './types'
+import type {
+  MainPanelConfig,
+  MetricItem,
+  TrendPanelConfig,
+  WorkbenchConfig,
+} from './types'
 
-/** 医护管理员（设计稿：机构管理员.png） */
+const WORK_ORDER_PERMISSIONS = [PERMISSIONS.WO_VIEW, PERMISSIONS.ORDER_VIEW]
+
+function createWorkOrderMetrics(
+  path = '/work-order',
+  permissions: string[] = [PERMISSIONS.WO_VIEW],
+): MetricItem[] {
+  return [
+    {
+      label: '待处理工单',
+      value: 0,
+      key: 'dashboard.wo_summary.pending',
+      danger: true,
+      linkText: '进入处理',
+      path,
+      permissions,
+    },
+    {
+      label: '工单总量',
+      value: 0,
+      key: 'dashboard.wo_summary.total',
+      linkText: '查看工单',
+      path,
+      permissions,
+    },
+    {
+      label: '已完成工单',
+      value: 0,
+      key: 'dashboard.wo_summary.completed',
+      linkText: '查看工单',
+      path,
+      permissions,
+    },
+    {
+      label: '工单完成率',
+      value: '-',
+      key: 'dashboard.wo_summary.completion_rate',
+      linkText: '查看工单',
+      path,
+      permissions,
+    },
+  ]
+}
+
+const warningMain: MainPanelConfig = {
+  title: '健康预警待处置',
+  source: 'warnings',
+  variant: 'dot',
+  items: [],
+  emptyText: '暂无待处置预警',
+  permissions: [PERMISSIONS.WARN_VIEW],
+}
+
+const activityMain: MainPanelConfig = {
+  title: '近期健康活动',
+  source: 'activities',
+  variant: 'plain',
+  items: [],
+  emptyText: '暂无近期活动',
+  permissions: [PERMISSIONS.ACTIVITY_VIEW],
+}
+
+const workOrderTrend: TrendPanelConfig = {
+  type: 'trend',
+  title: '近 10 日工单趋势',
+  permissions: WORK_ORDER_PERMISSIONS,
+  bars: [],
+  stats: [
+    { label: '工单总量', value: '-', key: 'dashboard.wo_summary.total', permissions: WORK_ORDER_PERMISSIONS },
+    { label: '已完成', value: '-', key: 'dashboard.wo_summary.completed', permissions: WORK_ORDER_PERMISSIONS },
+    { label: '待处理', value: '-', key: 'dashboard.wo_summary.pending', danger: true, permissions: WORK_ORDER_PERMISSIONS },
+    { label: '完成率', value: '-', key: 'dashboard.wo_summary.completion_rate', permissions: WORK_ORDER_PERMISSIONS },
+  ],
+}
+
+/** 医护管理员：机构经营、活动运营和人员负荷视图。 */
 const orgAdmin: WorkbenchConfig = {
   greeting: true,
-  subtitle: '关注今日派单、工单履约与健康预警处置',
+  subtitle: '掌握机构工单履约、活动运营与人员工作负荷',
   banner: {
-    title: '待派单工单',
+    title: '待处理工单',
     count: 0,
-    desc: '存在待派单与派单确认中的工单，请及时安排服务人员',
+    desc: '存在待处理工单，请及时安排并跟进服务履约',
     actionText: '进入处理',
     path: '/work-order',
-    key: 'today.pending_dispatch',
+    key: 'dashboard.wo_summary.pending',
     permissions: [PERMISSIONS.WO_VIEW],
   },
   metrics: [
-    { label: '待派单', value: 0, key: 'today.pending_dispatch', linkText: '进入处理', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '派单确认中', value: 0, key: 'today.dispatch_confirming', linkText: '进入处理', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '服务中工单', value: 0, key: 'today.wo_running', linkText: '进入处理', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '活跃预警', value: 0, key: 'health.warn_active', danger: true, linkText: '进入处理', path: '/warning', permissions: [PERMISSIONS.WARN_VIEW] },
+    {
+      label: '待处理工单',
+      value: 0,
+      key: 'dashboard.wo_summary.pending',
+      danger: true,
+      linkText: '进入处理',
+      path: '/work-order',
+      permissions: [PERMISSIONS.WO_VIEW],
+    },
+    {
+      label: '工单完成率',
+      value: '-',
+      key: 'dashboard.wo_summary.completion_rate',
+      linkText: '查看工单',
+      path: '/work-order',
+      permissions: [PERMISSIONS.WO_VIEW],
+    },
+    {
+      label: '健康活动',
+      value: 0,
+      key: 'dashboard.act_summary.activity_count',
+      suffix: '场',
+      linkText: '查看活动',
+      path: '/health-activity',
+      permissions: [PERMISSIONS.ACTIVITY_VIEW],
+    },
+    {
+      label: '活动报名',
+      value: 0,
+      key: 'dashboard.act_summary.registered_total',
+      suffix: '人',
+      linkText: '查看活动',
+      path: '/health-activity',
+      permissions: [PERMISSIONS.ACTIVITY_VIEW],
+    },
   ],
   main: {
-    title: '健康预警待处置',
-    variant: 'dot',
+    title: '人员工作负荷',
+    source: 'staffLoad',
+    variant: 'plain',
     items: [],
-    emptyText: '暂无待处置预警',
-    permissions: [PERMISSIONS.WARN_VIEW],
+    emptyText: '暂无人员工作数据',
+    permissions: [PERMISSIONS.STAFFMGR_VIEW],
   },
-  side: {
-    type: 'stats',
-    title: '今日运营概况',
-    permissions: [PERMISSIONS.WO_VIEW, PERMISSIONS.APPT_VIEW, PERMISSIONS.FOLLOWUP, PERMISSIONS.HEALTH_ASSESS],
-    items: [
-      { label: '今日完成工单', value: '-', key: 'today.wo_completed', permissions: [PERMISSIONS.WO_VIEW] },
-      { label: '今日到访', value: '-', key: 'appointment.arriving_today', permissions: [PERMISSIONS.APPT_VIEW] },
-      { label: '今日到期随访', value: '-', key: 'health.followup_due_today', permissions: [PERMISSIONS.FOLLOWUP] },
-      { label: '待确认评估', value: '-', key: 'health.pending_assessment', permissions: [PERMISSIONS.HEALTH_ASSESS] },
-    ],
-  },
+  fallbackMain: activityMain,
+  side: workOrderTrend,
   quickLinksTitle: '管理快捷入口',
   quickLinks: [
     { label: '人员管理', path: '/staff', permissions: [PERMISSIONS.STAFFMGR_VIEW] },
     { label: '机构信息', path: '/organization', permissions: [PERMISSIONS.ORG_VIEW] },
-    { label: '订单审核', path: '/order-audit', permissions: [PERMISSIONS.ORDER_VIEW, PERMISSIONS.WO_VIEW] },
+    { label: '服务工单', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
+    { label: '健康活动', path: '/health-activity', permissions: [PERMISSIONS.ACTIVITY_VIEW] },
     { label: '健康预警', path: '/warning', permissions: [PERMISSIONS.WARN_VIEW] },
   ],
 }
 
-/**
- * 执业医师（设计稿：审核医生.png）
- * 待办优先级：工单（订单）审核 → 方案复核 → 健康预警 → 健康评估确认
- */
+/** 执业医师：工单审核与健康预警优先，无预警权限时展示有权限的近期活动。 */
 const reviewDoctor: WorkbenchConfig = {
   greeting: true,
-  subtitle: '优先处理服务订单审核、健康方案复核与健康预警',
+  subtitle: '关注服务工单进度与待处置健康预警',
   banner: {
-    title: '高风险健康预警',
+    title: '待处理工单',
     count: 0,
-    desc: '当前高风险健康预警，等待医生核实处置',
-    actionText: '进入预警管理',
-    path: '/warning',
-    key: 'health.warn_high',
-    permissions: [PERMISSIONS.WARN_VIEW],
+    desc: '存在待处理服务工单，请及时审核并跟进',
+    actionText: '进入处理',
+    path: '/order-audit',
+    key: 'dashboard.wo_summary.pending',
+    permissions: WORK_ORDER_PERMISSIONS,
   },
-  metrics: [
-    // 订单审核接口未提供待审核数量（overview 无该口径），仅保留进入入口
-    { label: '待审核服务订单', value: '-', linkText: '进入处理', path: '/order-audit', permissions: [PERMISSIONS.ORDER_VIEW, PERMISSIONS.WO_VIEW] },
-    { label: '待复核方案', value: 0, key: 'health.plan_pending_confirm', linkText: '进入处理', path: '/health-record', permissions: [PERMISSIONS.HEALTH_VIEW] },
-    { label: '活跃健康预警', value: 0, key: 'health.warn_active', danger: true, linkText: '进入处理', path: '/warning', permissions: [PERMISSIONS.WARN_VIEW] },
-    { label: '待确认健康评估', value: 0, key: 'health.pending_assessment', linkText: '进入处理', path: '/health-record', permissions: [PERMISSIONS.HEALTH_ASSESS] },
-  ],
-  main: {
-    title: '健康预警待处置',
-    variant: 'dot',
-    items: [],
-    emptyText: '暂无待处置预警',
-    permissions: [PERMISSIONS.WARN_VIEW],
-  },
-  side: {
-    type: 'stats',
-    title: '今日健康待办',
-    permissions: [PERMISSIONS.WARN_VIEW, PERMISSIONS.FOLLOWUP, PERMISSIONS.HEALTH_ASSESS],
-    items: [
-      { label: '活跃预警', value: '-', key: 'health.warn_active', permissions: [PERMISSIONS.WARN_VIEW] },
-      { label: '高风险预警', value: '-', key: 'health.warn_high', danger: true, permissions: [PERMISSIONS.WARN_VIEW] },
-      { label: '今日到期随访', value: '-', key: 'health.followup_due_today', permissions: [PERMISSIONS.FOLLOWUP] },
-      { label: '待确认评估', value: '-', key: 'health.pending_assessment', permissions: [PERMISSIONS.HEALTH_ASSESS] },
-    ],
-  },
+  metrics: createWorkOrderMetrics('/order-audit', WORK_ORDER_PERMISSIONS),
+  main: warningMain,
+  fallbackMain: activityMain,
+  side: workOrderTrend,
   quickLinksTitle: '专业信息快捷入口',
   quickLinks: [
+    { label: '订单审核', path: '/order-audit', permissions: WORK_ORDER_PERMISSIONS },
     { label: '健康档案', path: '/health-record', tone: 'info', permissions: [PERMISSIONS.HEALTH_VIEW] },
-    { label: '健康会员', path: '/member', tone: 'info', permissions: [PERMISSIONS.HEALTH_VIEW] },
     { label: '健康预警', path: '/warning', tone: 'info', permissions: [PERMISSIONS.WARN_VIEW] },
     { label: '随访管理', path: '/followup', tone: 'info', permissions: [PERMISSIONS.FOLLOWUP] },
+    { label: '健康活动', path: '/health-activity', tone: 'info', permissions: [PERMISSIONS.ACTIVITY_VIEW] },
   ],
 }
 
-/** 健管师（默认模板，设计稿：健康管理师.png） */
+/** 健管师：保留健康预警核心待办，并展示其有权限查看的工单与活动数据。 */
 const healthManager: WorkbenchConfig = {
   greeting: true,
-  subtitle: '今日优先处理健康预警和到期随访',
+  subtitle: '关注健康预警、服务工单与近期健康活动',
   banner: {
-    title: '高风险健康预警',
+    title: '待处理工单',
     count: 0,
-    desc: '当前高风险健康预警，需立即核实并提交团队医生',
-    actionText: '立即处理',
-    path: '/warning',
-    key: 'health.warn_high',
-    permissions: [PERMISSIONS.WARN_VIEW],
+    desc: '存在待处理服务工单，请及时跟进服务安排',
+    actionText: '进入处理',
+    path: '/work-order',
+    key: 'dashboard.wo_summary.pending',
+    permissions: [PERMISSIONS.WO_VIEW],
   },
-  metrics: [
-    { label: '待完善档案', value: '-', linkText: '进入处理', path: '/health-record', permissions: [PERMISSIONS.HEALTH_VIEW] },
-    { label: '待回复咨询', value: '-', linkText: '进入处理', path: '/consultation', permissions: [PERMISSIONS.CONSULT_VIEW] },
-    { label: '今日随访', value: 0, key: 'health.followup_due_today', linkText: '进入处理', path: '/followup', permissions: [PERMISSIONS.FOLLOWUP] },
-    { label: '活跃健康预警', value: 0, key: 'health.warn_active', danger: true, linkText: '进入处理', path: '/warning', permissions: [PERMISSIONS.WARN_VIEW] },
-  ],
-  main: {
-    title: '健康预警待处置',
-    variant: 'dot',
-    items: [],
-    emptyText: '暂无待处置预警',
-    permissions: [PERMISSIONS.WARN_VIEW],
-  },
-  side: {
-    type: 'stats',
-    title: '今日健康待办',
-    permissions: [PERMISSIONS.WARN_VIEW, PERMISSIONS.FOLLOWUP, PERMISSIONS.HEALTH_ASSESS],
-    items: [
-      { label: '活跃预警', value: '-', key: 'health.warn_active', permissions: [PERMISSIONS.WARN_VIEW] },
-      { label: '高风险预警', value: '-', key: 'health.warn_high', danger: true, permissions: [PERMISSIONS.WARN_VIEW] },
-      { label: '今日到期随访', value: '-', key: 'health.followup_due_today', permissions: [PERMISSIONS.FOLLOWUP] },
-      { label: '待确认评估', value: '-', key: 'health.pending_assessment', permissions: [PERMISSIONS.HEALTH_ASSESS] },
-    ],
-  },
+  metrics: createWorkOrderMetrics(),
+  main: warningMain,
+  fallbackMain: activityMain,
+  side: workOrderTrend,
   quickLinksTitle: '快捷入口',
   quickLinks: [
     { label: '健康档案', path: '/health-record', permissions: [PERMISSIONS.HEALTH_VIEW] },
     { label: '健康会员', path: '/member', permissions: [PERMISSIONS.HEALTH_VIEW] },
+    { label: '服务工单', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
     { label: '随访管理', path: '/followup', permissions: [PERMISSIONS.FOLLOWUP] },
     { label: '健康预警', path: '/warning', permissions: [PERMISSIONS.WARN_VIEW] },
+    { label: '健康活动', path: '/health-activity', permissions: [PERMISSIONS.ACTIVITY_VIEW] },
   ],
 }
 
-/** 照护人员（Caregiver：上门照护 / 工单执行为主） */
+/** 照护人员：聚焦本人服务履约，不展示机构其他人员负荷。 */
 const caregiver: WorkbenchConfig = {
   greeting: true,
-  subtitle: '关注今日服务工单与上门安排',
+  subtitle: '关注本人服务工单进度与近期服务安排',
   banner: {
-    title: '待派单工单',
+    title: '待处理工单',
     count: 0,
-    desc: '存在待派单与派单确认中的工单，请关注本人服务安排',
+    desc: '存在待处理服务工单，请及时确认并完成服务',
     actionText: '进入处理',
     path: '/work-order',
-    key: 'today.pending_dispatch',
+    key: 'dashboard.wo_summary.pending',
     permissions: [PERMISSIONS.WO_VIEW],
   },
-  metrics: [
-    { label: '服务中工单', value: 0, key: 'today.wo_running', linkText: '进入处理', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '待派单', value: 0, key: 'today.pending_dispatch', linkText: '进入处理', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '派单确认中', value: 0, key: 'today.dispatch_confirming', linkText: '进入处理', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '今日完成工单', value: 0, key: 'today.wo_completed', linkText: '进入处理', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
-  ],
-  // 今日服务安排 / 本周服务概况无对应接口，不展示空面板
+  metrics: createWorkOrderMetrics(),
+  main: activityMain,
+  side: workOrderTrend,
   quickLinksTitle: '快捷入口',
   quickLinks: [
     { label: '服务工单', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
     { label: '患者档案', path: '/member', permissions: [PERMISSIONS.HEALTH_VIEW] },
     { label: '咨询记录', path: '/consultation', permissions: [PERMISSIONS.CONSULT_VIEW] },
+    { label: '健康活动', path: '/health-activity', permissions: [PERMISSIONS.ACTIVITY_VIEW] },
   ],
 }
 
-/** 岗位 → 工作台模板映射（未知岗位回退到健管师模板） */
+/** 岗位 → 工作台模板映射（未知岗位回退到健管师模板）。 */
 export const workbenchConfigs: Record<PositionCode, WorkbenchConfig> = {
   [POSITIONS.ADMIN]: orgAdmin,
   [POSITIONS.DOCTOR]: reviewDoctor,

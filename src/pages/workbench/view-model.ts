@@ -1,13 +1,20 @@
 /**
  * 工作台视图模型
  * 把岗位模板配置 + overview / warnings 接口数据 + 当前用户权限，
- * 合成为可直接渲染的配置（权限过滤、字段取值、空态兜底）
- * - 无权限的指标 / 横幅 / 面板 / 统计行整项剔除，保证「进入处理」跳转的页面都可访问
- * - 数值按配置的 key 读取 overview 字段（见 fields.ts），未配置 key 显示「-」
+ * 合成为可直接渲染的配置。
+ * - 指标 / 横幅 / 面板 / 统计行按权限过滤
+ * - Admin 人员负荷、近期活动、健康预警分别使用真实接口数据
+ * - 工单趋势按接口 values 归一化为柱状高度，保留原值用于悬浮提示
  */
-import type { DashboardOverview, DashboardWarningItem } from '@/api/modules/workbench'
+import type {
+  DashboardOverview,
+  DashboardRecentActivity,
+  DashboardStaffLoad,
+  DashboardWarningItem,
+} from '@/api/modules/workbench'
 import { maskName } from '@/components/SensitiveText'
 import { hasAnyPermission } from '@/router/menu'
+import { formatDateTime } from '@/utils'
 import { formatOverviewValue, readOverviewField } from './fields'
 import type {
   ListItem,
@@ -17,10 +24,17 @@ import type {
   WorkbenchConfig,
 } from './types'
 
-/** 预警等级文案（health_warnings.severity） */
+/** 预警等级文案（health_warnings.severity）。 */
 const SEVERITY_TEXT: Record<number, string> = { 1: '低风险', 2: '中风险', 3: '高风险' }
 
-/** 预警清单 → 主面板列表项 */
+const POSITION_TEXT: Record<string, string> = {
+  Admin: '医护管理员',
+  Doctor: '执业医师',
+  HealthMgr: '健管师',
+  Caregiver: '照护人员',
+}
+
+/** 预警清单 → 主面板列表项。 */
 export function warningToListItem(warning: DashboardWarningItem): ListItem {
   return {
     title: warning.title || '健康预警',
@@ -30,24 +44,66 @@ export function warningToListItem(warning: DashboardWarningItem): ListItem {
   }
 }
 
-/** 主面板：dot 列表展示真实预警清单；plain 列表接口无数据，仅保留空态 */
+/** 近期活动 → 主面板列表项。 */
+export function activityToListItem(activity: DashboardRecentActivity): ListItem {
+  const date = activity.start_date
+    ? formatDateTime(activity.start_date * 1000, 'MM-DD')
+    : '日期待定'
+  const detail = activity.location || activity.target_crowd || '健康活动'
+  return {
+    title: activity.title || '健康活动',
+    info: `${date} · ${detail}`,
+    tag: activity.max_participants > 0
+      ? `${activity.registered_count}/${activity.max_participants} 人`
+      : `${activity.registered_count} 人报名`,
+    tone: activity.registered_count > 0 ? 'success' : 'muted',
+  }
+}
+
+/** 人员负荷 → 主面板列表项，仅在人员管理权限下调用。 */
+export function staffLoadToListItem(staff: DashboardStaffLoad): ListItem {
+  const position = POSITION_TEXT[staff.position] ?? staff.position ?? '未设置岗位'
+  return {
+    title: staff.staff_name || `员工 #${staff.staff_id}`,
+    info: `${position} · 待处理 ${staff.pending_count} · 已完成 ${staff.done_count} · ${staff.hours} 小时`,
+    tag: `${staff.total_work} 项工作`,
+    tone: staff.pending_count > 0 ? 'danger' : 'muted',
+  }
+}
+
+/** 按面板数据源生成列表；主面板无权限时整项剔除。 */
 export function buildMain(
   main: MainPanelConfig | undefined,
+  overview: DashboardOverview | undefined,
   warnings: DashboardWarningItem[],
   permissions: string[],
 ): MainPanelConfig | undefined {
   if (!main || !hasAnyPermission(main.permissions, permissions)) return undefined
-  if (main.variant === 'dot') {
+
+  if (main.source === 'warnings') {
     return {
       ...main,
       items: warnings.map(warningToListItem),
       emptyText: main.emptyText ?? '暂无待处置预警',
     }
   }
-  return { ...main, items: [], emptyText: main.emptyText ?? '暂未对接接口' }
+
+  if (main.source === 'activities') {
+    return {
+      ...main,
+      items: (overview?.recent_activities ?? []).slice(0, 5).map(activityToListItem),
+      emptyText: main.emptyText ?? '暂无近期活动',
+    }
+  }
+
+  return {
+    ...main,
+    items: (overview?.dashboard?.staff_load ?? []).slice(0, 8).map(staffLoadToListItem),
+    emptyText: main.emptyText ?? '暂无人员工作数据',
+  }
 }
 
-/** 右侧面板：统计行按权限过滤并取 overview 数值，全部被过滤时不展示面板 */
+/** 右侧面板：统计行按权限过滤并取 overview 数值，趋势使用真实 labels / values。 */
 export function buildSide(
   side: StatsPanelConfig | TrendPanelConfig | undefined,
   overview: DashboardOverview | undefined,
@@ -62,40 +118,60 @@ export function buildSide(
     return items.length > 0 ? { ...side, items } : undefined
   }
 
-  // 趋势面板：柱状数据接口未提供，仅保留按权限过滤后的统计行
   const stats = side.stats
     .filter((item) => hasAnyPermission(item.permissions, permissions))
     .map((item) => ({ ...item, value: String(formatOverviewValue(item.key, overview)) }))
-  return stats.length > 0 ? { ...side, stats, bars: [] } : undefined
+  if (stats.length === 0) return undefined
+
+  const trend = overview?.dashboard?.wo_trend
+  const values = trend?.values ?? []
+  const labels = trend?.labels ?? []
+  const maxValue = Math.max(...values, 0)
+  const bars = values.map((value, index) => ({
+    label: labels[index] ?? `第 ${index + 1} 天`,
+    value,
+    // 有数值时保留最小可见高度；0 值仍保持为空，避免误导。
+    height: maxValue > 0 && value > 0 ? Math.max((value / maxValue) * 100, 4) : 0,
+  }))
+  const footnote = labels.length > 0
+    ? `${labels[0]} 至 ${labels[labels.length - 1]} · 单位：单`
+    : side.footnote
+
+  return { ...side, stats, bars, footnote }
 }
 
-/** 用真实接口数据 + 权限过滤生成最终展示配置 */
+/** 用真实接口数据 + 角色模板 + 权限过滤生成最终展示配置。 */
 export function applyRealData(
   config: WorkbenchConfig,
   overview: DashboardOverview | undefined,
   warnings: DashboardWarningItem[],
   permissions: string[],
 ): WorkbenchConfig {
-  // 告警横幅：仅有真实数据来源（key）且数值 > 0、且有查看权限时展示
   const bannerCount = readOverviewField(config.banner?.key, overview)
+  const numericBannerCount = Number(bannerCount)
   const banner =
     config.banner &&
     hasAnyPermission(config.banner.permissions, permissions) &&
     bannerCount !== undefined &&
-    bannerCount > 0
-      ? { ...config.banner, count: bannerCount }
+    Number.isFinite(numericBannerCount) &&
+    numericBannerCount > 0
+      ? { ...config.banner, count: numericBannerCount }
       : undefined
 
-  // 指标卡片：按权限过滤，值取自 key 对应字段（无 key 显示「-」）
   const metrics = config.metrics
     .filter((metric) => hasAnyPermission(metric.permissions, permissions))
     .map((metric) => ({ ...metric, value: formatOverviewValue(metric.key, overview) }))
+
+  // 首选面板无权限时使用岗位模板声明的回退面板，不会突破权限边界。
+  const main = config.main && hasAnyPermission(config.main.permissions, permissions)
+    ? config.main
+    : config.fallbackMain
 
   return {
     ...config,
     banner,
     metrics,
-    main: buildMain(config.main, warnings, permissions),
+    main: buildMain(main, overview, warnings, permissions),
     side: buildSide(config.side, overview, permissions),
   }
 }

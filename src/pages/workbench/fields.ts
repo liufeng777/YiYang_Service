@@ -7,22 +7,20 @@ import type { DashboardOverview } from '@/api/modules/workbench'
 import type { OverviewFieldKey } from './types'
 
 /** 字段键 → 取值函数（前端仅读取接口已返回的字段） */
-const OVERVIEW_READERS: Record<OverviewFieldKey, (overview: DashboardOverview) => number> = {
-  'today.pending_dispatch': (o) => o.today?.pending_dispatch ?? 0,
-  'today.dispatch_confirming': (o) => o.today?.dispatch_confirming ?? 0,
-  'today.wo_running': (o) => o.today?.wo_running ?? 0,
-  'today.wo_completed': (o) => o.today?.wo_completed ?? 0,
-  'today.scheduled_staff': (o) => o.today?.scheduled_staff ?? 0,
-  'lead.new': (o) => o.lead?.new ?? 0,
-  'lead.followup_due_today': (o) => o.lead?.followup_due_today ?? 0,
-  'appointment.confirmed_today': (o) => o.appointment?.confirmed_today ?? 0,
-  'appointment.arriving_today': (o) => o.appointment?.arriving_today ?? 0,
-  'health.pending_assessment': (o) => o.health?.pending_assessment ?? 0,
-  'health.warn_active': (o) => o.health?.warn_active ?? 0,
-  'health.warn_high': (o) => o.health?.warn_high ?? 0,
-  'health.followup_due_today': (o) => o.health?.followup_due_today ?? 0,
-  'health.plan_pending_confirm': (o) => o.health?.plan_pending_confirm ?? 0,
-  'visit.today_visit': (o) => o.visit?.today_visit ?? 0,
+const OVERVIEW_READERS: Record<
+  OverviewFieldKey,
+  (overview: DashboardOverview) => number | string
+> = {
+  'dashboard.wo_summary.pending': (o) => o.dashboard?.wo_summary?.pending ?? 0,
+  'dashboard.wo_summary.total': (o) => o.dashboard?.wo_summary?.total ?? 0,
+  'dashboard.wo_summary.completed': (o) => o.dashboard?.wo_summary?.completed ?? 0,
+  'dashboard.wo_summary.completion_rate': (o) => o.dashboard?.wo_summary?.completion_rate ?? '0.0%',
+  'dashboard.wo_summary.aborted': (o) => o.dashboard?.wo_summary?.aborted ?? 0,
+  'dashboard.wo_summary.cancelled': (o) => o.dashboard?.wo_summary?.cancelled ?? 0,
+  'dashboard.act_summary.activity_count': (o) => o.dashboard?.act_summary?.activity_count ?? 0,
+  'dashboard.act_summary.capacity_total': (o) => o.dashboard?.act_summary?.capacity_total ?? 0,
+  'dashboard.act_summary.registered_total': (o) => o.dashboard?.act_summary?.registered_total ?? 0,
+  'dashboard.act_summary.reg_rate': (o) => o.dashboard?.act_summary?.reg_rate ?? '0.0%',
 }
 
 /**
@@ -32,7 +30,7 @@ const OVERVIEW_READERS: Record<OverviewFieldKey, (overview: DashboardOverview) =
 export function readOverviewField(
   key: OverviewFieldKey | undefined,
   overview?: DashboardOverview,
-): number | undefined {
+): number | string | undefined {
   if (!key || !overview) return undefined
   return OVERVIEW_READERS[key](overview)
 }

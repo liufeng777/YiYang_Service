@@ -5,19 +5,15 @@
  * 说明：顶部统计卡无对应接口，已移除
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Card, Input, Modal, Select, Space, Table } from 'antd'
+import { App, Button, Card, Input, Modal, Select, Space, Table } from 'antd'
 import { PlusOutlined, SolutionOutlined, UserOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { staffApi } from '@/api'
 import type { PositionItem, StaffItem } from '@/api/modules/staff'
+import { STAFF_TYPE_MAP } from '../shared'
 import '../index.less'
-
-const STAFF_TYPE_MAP: Record<number, string> = {
-  1: '本端协同人员',
-  2: '小程序服务人员',
-}
 
 const STAFF_STATUS_MAP: Record<number, string> = {
   0: '停用',
@@ -33,7 +29,9 @@ interface Filters {
 
 export default function StaffList() {
   const navigate = useNavigate()
+  const { message, modal } = App.useApp()
   const [createTypeOpen, setCreateTypeOpen] = useState(false)
+  const [deletingId, setDeletingId] = useState<number>()
   const [filters, setFilters] = useState<Filters>({ keyword: '' })
   const [applied, setApplied] = useState<Filters>({ keyword: '' })
   const [positions, setPositions] = useState<PositionItem[]>([])
@@ -88,6 +86,33 @@ export default function StaffList() {
     setPage(1)
   }
 
+  const handleDelete = (row: StaffItem) => {
+    modal.confirm({
+      title: '确认删除该人员？',
+      content: `人员：${row.name}。删除后不可恢复，请谨慎操作。`,
+      okText: '确认删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setDeletingId(row.id)
+        try {
+          await staffApi.deleteStaff(row.id)
+          message.success('人员已删除')
+          // 删除当前页最后一条时自动返回上一页，其他情况刷新当前页。
+          if (list.length === 1 && page > 1) {
+            setPage(page - 1)
+          } else {
+            await fetchList()
+          }
+        } catch {
+          // 错误提示由拦截器统一处理
+        } finally {
+          setDeletingId(undefined)
+        }
+      },
+    })
+  }
+
   const columns = [
     {
       title: '人员',
@@ -98,6 +123,13 @@ export default function StaffList() {
           <span className='table-cell__span'><SensitiveText plain type="phone" value={row.phone} /></span>
         </div>
       ),
+    },
+    {
+      title: '性别',
+      key: 'gender',
+      width: 80,
+      render: (_: unknown, row: StaffItem) =>
+        row.gender !== undefined ? staffApi.STAFF_GENDER_MAP[row.gender] ?? '-' : '-',
     },
     {
       title: '人员类型',
@@ -140,11 +172,20 @@ export default function StaffList() {
     {
       title: '操作',
       key: 'action',
-      width: 90,
+      width: 200,
       render: (_: unknown, row: StaffItem) => (
-        <Button size="small" onClick={() => navigate(`/staff/${row.id}`)}>
-          查看
-        </Button>
+        <Space size={4}>
+          <Button size="small" onClick={() => navigate(`/staff/${row.id}`)}>查看</Button>
+          <Button size="small" onClick={() => navigate(`/staff/${row.id}/edit`)}>编辑</Button>
+          <Button
+            size="small"
+            danger
+            loading={deletingId === row.id}
+            onClick={() => handleDelete(row)}
+          >
+            删除
+          </Button>
+        </Space>
       ),
     },
   ]
@@ -158,7 +199,7 @@ export default function StaffList() {
     <div className="staff-page">
       <PageContainer
         title="人员管理"
-        description="机构管理员维护当前机构普通用户、专业服务人员及账号状态"
+        description="机构管理员维护当前机构普通用户、专业医护人员及账号状态"
         extra={
           <Space>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateTypeOpen(true)}>
@@ -244,12 +285,12 @@ export default function StaffList() {
           <button type="button" className="staff-type-choice" onClick={() => openCreate('normal')}>
             <UserOutlined className="staff-type-choice__icon" />
             <span className="staff-type-choice__title">普通用户</span>
-            <span className="staff-type-choice__desc">填写基础信息、人员角色与账号状态</span>
+            <span className="staff-type-choice__desc">非上门服务的管理人员</span>
           </button>
           <button type="button" className="staff-type-choice" onClick={() => openCreate('pro')}>
             <SolutionOutlined className="staff-type-choice__icon" />
-            <span className="staff-type-choice__title">专业服务人员</span>
-            <span className="staff-type-choice__desc">填写基础信息并上传执业资质</span>
+            <span className="staff-type-choice__title">专业医护人员</span>
+            <span className="staff-type-choice__desc">上门服务人员，需上传执业资质</span>
           </button>
         </div>
       </Modal>

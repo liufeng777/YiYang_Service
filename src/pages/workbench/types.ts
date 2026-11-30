@@ -12,21 +12,16 @@
  * 仅使用接口已返回的字段，避免指标与接口口径不一致
  */
 export type OverviewFieldKey =
-  | 'today.pending_dispatch'
-  | 'today.dispatch_confirming'
-  | 'today.wo_running'
-  | 'today.wo_completed'
-  | 'today.scheduled_staff'
-  | 'lead.new'
-  | 'lead.followup_due_today'
-  | 'appointment.confirmed_today'
-  | 'appointment.arriving_today'
-  | 'health.pending_assessment'
-  | 'health.warn_active'
-  | 'health.warn_high'
-  | 'health.followup_due_today'
-  | 'health.plan_pending_confirm'
-  | 'visit.today_visit'
+  | 'dashboard.wo_summary.pending'
+  | 'dashboard.wo_summary.total'
+  | 'dashboard.wo_summary.completed'
+  | 'dashboard.wo_summary.completion_rate'
+  | 'dashboard.wo_summary.aborted'
+  | 'dashboard.wo_summary.cancelled'
+  | 'dashboard.act_summary.activity_count'
+  | 'dashboard.act_summary.capacity_total'
+  | 'dashboard.act_summary.registered_total'
+  | 'dashboard.act_summary.reg_rate'
 
 /** 带权限控制的配置项（权限码为空表示所有登录用户可见） */
 export interface Permissioned {
@@ -82,6 +77,8 @@ export interface ListItem {
 /** 左侧面板 */
 export interface MainPanelConfig extends Permissioned {
   title: string
+  /** 明确列表数据来源，避免不同业务数据混用。 */
+  source: 'warnings' | 'activities' | 'staffLoad'
   /** dot：左侧圆点列表（任务类）；plain：无圆点（活动/负荷类） */
   variant: 'dot' | 'plain'
   items: ListItem[]
@@ -105,12 +102,18 @@ export interface StatsPanelConfig extends Permissioned {
   items: StatRow[]
 }
 
-/** 右侧趋势面板（机构/平台订单趋势：接口未提供，暂不使用） */
+export interface TrendBar {
+  label: string
+  value: number
+  /** 根据同组最大值计算的相对高度（0-100）。 */
+  height: number
+}
+
+/** 右侧趋势面板 */
 export interface TrendPanelConfig extends Permissioned {
   type: 'trend'
   title: string
-  /** 近 30 日柱状图数据（相对高度 0-100） */
-  bars: number[]
+  bars: TrendBar[]
   stats: StatRow[]
   footnote?: string
 }
@@ -135,8 +138,10 @@ export interface WorkbenchConfig {
   subtitle: string
   banner?: BannerConfig
   metrics: MetricItem[]
-  /** 左侧面板；未配置（或用户无权限）时不渲染 */
+  /** 首选左侧面板；未配置（或用户无权限）时不渲染 */
   main?: MainPanelConfig
+  /** 首选面板无权限时使用的回退面板，仍会执行自身权限检查 */
+  fallbackMain?: MainPanelConfig
   /** 右侧面板；未配置（或用户无权限）时不渲染 */
   side?: StatsPanelConfig | TrendPanelConfig
   /** 快捷入口标题，如「快捷入口（受目录权限控制）」 */

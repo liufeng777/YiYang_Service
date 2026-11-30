@@ -120,11 +120,13 @@ export function TrendPanel({ config }: { config: TrendPanelConfig }) {
       <div className="wb-panel__title">{config.title}</div>
       <div className="wb-trend">
         <div className="wb-trend__bars">
-          {config.bars.map((height, index) => (
+          {config.bars.map((bar, index) => (
             <span
-              key={index}
+              key={`${bar.label}-${index}`}
               className={`wb-trend__bar${index === config.bars.length - 1 ? ' wb-trend__bar--active' : ''}`}
-              style={{ height: `${height}%` }}
+              style={{ height: `${bar.height}%` }}
+              title={`${bar.label}：${bar.value} 单`}
+              aria-label={`${bar.label}，${bar.value} 单`}
             />
           ))}
         </div>

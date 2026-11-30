@@ -1,12 +1,12 @@
 /**
  * 人员管理 - 新增人员
  * 设计稿：普通人员基本信息.png（新增普通用户，单页表单）、
- *        专业人员基本信息.png / 新增执业资质.png / 服务授权.png（新增专业服务人员，3 步向导）
+ *        专业人员基本信息.png / 新增执业资质.png / 服务授权.png（新增专业医护人员，3 步向导）
  * 已对接：
  * - GET  /api/v1/staff/positions       岗位（人员角色）选项
  * - GET  /api/v1/staff/staffs/by-phone 按完整手机号精确查找人员
  * - POST /api/v1/staff/staffs           新增人员（§7.2）
- * 说明：服务项目授权接口待后端补充，专业人员向导的第 3 步暂为演示交互
+ * - GET  /api/v1/staff/services/simp    服务分类树（专业人员服务授权）
  */
 import { useEffect, useMemo, useState } from 'react'
 import { AutoComplete, Button, Input, Select, Steps, Switch, App } from 'antd'
@@ -18,12 +18,12 @@ import type { PositionItem, StaffSearchItem } from '@/api/modules/staff'
 import { useUserStore } from '@/store/modules/user'
 import CredentialUpload from './credential-upload'
 import type { CredentialDraft } from './credential-upload'
+import type { StaffTypeKey } from './shared'
+import ServiceSelect from './service-select'
 import './index.less'
 
-type StaffTypeKey = 'normal' | 'pro'
-
 const PRO_STEPS = ['基本信息', '执业资质', '服务授权']
-const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,20}$/
+const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,20}$/
 
 /** 人员关系选项（字典接口待补充，先按设计稿固定项） */
 // const RELATION_OPTIONS = ['本机构在职', '多点执业', '外部协作']
@@ -51,6 +51,15 @@ export default function StaffCreate() {
       })
   }, [])
 
+  // 普通用户与专业服务人员共用岗位接口返回的全部选项，不按人员类型过滤。
+  const positionOptions = useMemo(
+    () => positions.map((position) => ({
+      value: position.position_code,
+      label: position.position_name,
+    })),
+    [positions],
+  )
+
   /* 基本信息（两类人员共用 + 专业人员扩展） */
   const [name, setName] = useState('')
   const [gender, setGender] = useState<number>()
@@ -64,6 +73,7 @@ export default function StaffCreate() {
   const [submitting, setSubmitting] = useState(false)
   const [credentialDraft, setCredentialDraft] = useState<CredentialDraft>({ file_urls: [] })
   const [credentialUploading, setCredentialUploading] = useState(false)
+  const [serviceIds, setServiceIds] = useState<number[]>([])
 
   /* 其他机构人员查询 */
   const [phoneSearchResults, setPhoneSearchResults] = useState<StaffSearchItem[]>([])
@@ -136,7 +146,7 @@ export default function StaffCreate() {
   }, [type, step])
 
   const validateBase = () => {
-    if (!name.trim() || !gender || !phone.trim() || !positionCode) {
+    if (!name.trim() || gender === undefined || !phone.trim() || !positionCode) {
       message.warning('请填写姓名、性别、手机号与人员角色')
       return false
     }
@@ -145,7 +155,7 @@ export default function StaffCreate() {
       return false
     }
     if (!PASSWORD_RULE.test(password)) {
-      message.warning('初始密码需为 8-20 位，且同时包含字母和数字')
+      message.warning('初始密码需为 6-20 位，且同时包含字母和数字')
       return false
     }
     return true
@@ -189,6 +199,7 @@ export default function StaffCreate() {
         position_code: positionCode,
         status: enabled ? 1 : 0,
         password,
+        service_ids: staffType === 2 ? serviceIds : undefined,
       })
       if (staffType === 2) {
         try {
@@ -206,7 +217,7 @@ export default function StaffCreate() {
       message.success(
         staffType === 1
           ? '人员已保存'
-          : '人员与执业资质已保存；服务授权接口待补充，请稍后在详情页维护',
+          : '人员与执业资质已保存，服务选择已随人员信息提交',
       )
       navigate('/staff')
     } catch {
@@ -219,7 +230,7 @@ export default function StaffCreate() {
   return (
     <div className="staff-page staff-create">
       <PageContainer
-        title={type === 'pro' ? '新增专业服务人员' : '新增普通用户'}
+        title={type === 'pro' ? '新增专业医护人员' : '新增普通用户'}
         description={desc}
         extra={<Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/staff')}>返回人员列表</Button>}
       >
@@ -257,10 +268,7 @@ export default function StaffCreate() {
                   placeholder="请选择"
                   value={gender}
                   onChange={setGender}
-                  options={[
-                    { value: 1, label: '男' },
-                    { value: 2, label: '女' },
-                  ]}
+                  options={staffApi.STAFF_GENDER_OPTIONS}
                 />
               </div>
               <div className="staff-field">
@@ -312,7 +320,7 @@ export default function StaffCreate() {
               <div className="staff-field">
                 <div className="staff-field__label">初始密码 <span className="staff-required">*</span></div>
                 <Input.Password
-                  placeholder="8-20 位，需包含字母和数字"
+                  placeholder="6-20 位，需包含字母和数字"
                   value={password}
                   maxLength={20}
                   onChange={(e) => setPassword(e.target.value)}
@@ -350,7 +358,7 @@ export default function StaffCreate() {
                   placeholder="请选择人员角色"
                   value={positionCode}
                   onChange={setPositionCode}
-                  options={positions.map((p) => ({ value: p.position_code, label: p.position_name }))}
+                  options={positionOptions}
                   showSearch
                   optionFilterProp="label"
                 />
@@ -401,18 +409,17 @@ export default function StaffCreate() {
           </div>
         )}
 
-        {/* 步骤 3：服务授权（接口待补充，演示交互） */}
+        {/* 步骤 3：读取真实服务分类树并选择末级服务项目 */}
         {type === 'pro' && step === 3 && (
           <div className="staff-card">
             <div className="staff-card__header">
               <div>
                 <div className="staff-card__title">服务授权</div>
-                <div className="staff-card__sub">从当前机构已开通且审核通过的服务项目中多选</div>
+                <div className="staff-card__sub">从服务分类树中选择该人员可承接的具体服务项目</div>
               </div>
+              <span className="staff-text--muted">已选择 {serviceIds.length} 项</span>
             </div>
-            <div className="staff-note">
-              服务项目列表与授权接口待后端补充；本次将保存人员基本信息与执业资质。
-            </div>
+            <ServiceSelect value={serviceIds} onChange={setServiceIds} disabled={submitting} />
           </div>
         )}
           </div>

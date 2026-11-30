@@ -19,7 +19,7 @@ const STATUS_TONE: Record<number, string> = {
   1: 'orange', // 待派单
   2: 'blue', // 待接单(已派单)
   3: 'blue', // 待服务
-  4: 'green', // 服务中
+  4: 'purple', // 服务中
   5: 'green', // 已完成
   8: 'gray', // 已取消
   9: 'red', // 服务终止
