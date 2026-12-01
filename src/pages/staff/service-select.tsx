@@ -1,14 +1,14 @@
-/** 人员服务授权选择器：读取服务分类树，仅允许选择末级服务项目。 */
+/** 人员服务授权选择器：按“服务分类 / 服务项目”两级 Tree 展示，仅提交末级服务项目 ID。 */
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Empty, Input, Spin } from 'antd'
-import { CheckSquareFilled } from '@ant-design/icons'
+import type { Key } from 'react'
+import { Empty, Spin, Tree } from 'antd'
 import { staffApi } from '@/api'
-import type { ServiceSimpleItem } from '@/api/modules/staff'
+import type { ServiceCategoryItem } from '@/api/modules/staff'
 
-interface ServiceOption extends ServiceSimpleItem {
-  category: string
-  path: string
-}
+const CATEGORY_PREFIX = 'category:'
+const SERVICE_PREFIX = 'service:'
+const categoryKey = (id: number) => `${CATEGORY_PREFIX}${id}`
+const serviceKey = (id: number) => `${SERVICE_PREFIX}${id}`
 
 interface ServiceSelectProps {
   value: number[]
@@ -16,33 +16,25 @@ interface ServiceSelectProps {
   disabled?: boolean
 }
 
-function flattenServices(items: ServiceSimpleItem[], parents: string[] = []): ServiceOption[] {
-  return items.flatMap((item) => {
-    const path = [...parents, item.name].filter(Boolean)
-    if (item.children?.length) return flattenServices(item.children, path)
-    return [{
-      ...item,
-      category: parents[parents.length - 1] || '未分类',
-      path: path.join(' / ') || `服务 #${item.id}`,
-    }]
-  })
-}
-
 export default function ServiceSelect({ value, onChange, disabled = false }: ServiceSelectProps) {
-  const [services, setServices] = useState<ServiceOption[]>([])
+  const [categories, setCategories] = useState<ServiceCategoryItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [keyword, setKeyword] = useState('')
-  const [category, setCategory] = useState('全部')
+  // const [keyword, setKeyword] = useState('')
+  const [expandedKeys, setExpandedKeys] = useState<Key[]>([])
+  const [autoExpandParent, setAutoExpandParent] = useState(true)
 
   useEffect(() => {
     let active = true
     setLoading(true)
     staffApi.getAllServicesSimp()
       .then((res) => {
-        if (active) setServices(flattenServices(res))
+        if (!active) return
+        const list = res.list ?? []
+        setCategories(list)
+        setExpandedKeys(list.map((category) => categoryKey(category.id)))
       })
       .catch(() => {
-        if (active) setServices([])
+        if (active) setCategories([])
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -52,74 +44,65 @@ export default function ServiceSelect({ value, onChange, disabled = false }: Ser
     }
   }, [])
 
-  const categories = useMemo(
-    () => ['全部', ...new Set(services.map((service) => service.category))],
-    [services],
-  )
-  const visibleServices = useMemo(
-    () => services.filter((service) => {
-      if (category !== '全部' && service.category !== category) return false
-      if (!keyword) return true
-      return service.path.toLowerCase().includes(keyword.toLowerCase())
-    }),
-    [services, category, keyword],
+  const treeData = useMemo(
+    () => categories.map((category) => ({
+      key: categoryKey(category.id),
+      title: category.status === 1 ? category.name : `${category.name}（不可用）`,
+      disabled: disabled || category.status !== 1,
+      children: (category.services ?? []).map((service) => ({
+        key: serviceKey(service.id),
+        title: service.name || `服务 #${service.id}`,
+        disabled,
+      })),
+    })),
+    [categories, disabled],
   )
 
-  const toggleService = (id: number) => {
-    if (disabled) return
-    onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])
-  }
+  // useEffect(() => {
+  //   if (!keyword.trim()) return
+  //   setExpandedKeys(categories.map((category) => categoryKey(category.id)))
+  //   setAutoExpandParent(true)
+  // }, [keyword, categories])
 
   return (
     <div>
-      <Input
-        placeholder="搜索服务项目或分类"
+      {/* <Input
+        placeholder="搜索服务分类或服务项目"
         value={keyword}
-        onChange={(event) => setKeyword(event.target.value.trim())}
+        onChange={(event) => setKeyword(event.target.value)}
         allowClear
         disabled={disabled}
-      />
-      <div className="staff-service-categories">
-        {categories.map((item) => (
-          <Button
-            key={item}
-            size="small"
-            type={category === item ? 'primary' : 'default'}
-            onClick={() => setCategory(item)}
-            disabled={disabled}
-          >
-            {item}
-          </Button>
-        ))}
-      </div>
+      /> */}
       <Spin spinning={loading}>
-        {visibleServices.length === 0 && !loading ? (
-          <Empty description={keyword || category !== '全部' ? '未找到匹配的服务项目' : '暂无可选服务项目'} />
-        ) : (
-          <div className="staff-service-grid">
-            {visibleServices.map((service) => {
-              const checked = value.includes(service.id)
-              return (
-                <button
-                  type="button"
-                  key={service.id}
-                  className={`staff-service-item${checked ? ' staff-service-item--checked' : ''}`}
-                  onClick={() => toggleService(service.id)}
-                  aria-pressed={checked}
-                  disabled={disabled}
-                >
-                  <span className="staff-service-item__head">
-                    {checked
-                      ? <CheckSquareFilled className="staff-service-item__check" />
-                      : <span className="staff-service-item__box" />}
-                    <span className="staff-service-item__name">{service.name || `服务 #${service.id}`}</span>
-                  </span>
-                  <span className="staff-service-item__meta">{service.path}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <div className="staff-service-tree">
+          {categories.length === 0 && !loading ? (
+            <Empty description="暂无可选服务项目" />
+          ) : (
+            <Tree
+              checkable
+              selectable={false}
+              blockNode
+              showLine
+              disabled={disabled}
+              treeData={treeData}
+              checkedKeys={value.map(serviceKey)}
+              expandedKeys={expandedKeys}
+              autoExpandParent={autoExpandParent}
+              onExpand={(keys) => {
+                setExpandedKeys(keys)
+                setAutoExpandParent(false)
+              }}
+              onCheck={(checked) => {
+                const keys = Array.isArray(checked) ? checked : checked.checked
+                const serviceIds = keys
+                  .filter((key): key is string => typeof key === 'string' && key.startsWith(SERVICE_PREFIX))
+                  .map((key) => Number(key.slice(SERVICE_PREFIX.length)))
+                  .filter(Number.isFinite)
+                onChange(serviceIds)
+              }}
+            />
+          )}
+        </div>
       </Spin>
     </div>
   )

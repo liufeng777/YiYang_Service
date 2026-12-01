@@ -9,6 +9,18 @@ export interface ServiceSimpleItem {
   children?: ServiceSimpleItem[]
 }
 
+/** /services/simp 返回的服务分类，services 为 null 时按空分类展示。 */
+export interface ServiceCategoryItem {
+  id: number
+  name: string
+  services?: ServiceSimpleItem[] | null
+  status: number
+}
+
+export interface ServiceSimpleListResult {
+  list: ServiceCategoryItem[]
+}
+
 export interface StaffItem {
   id: number
   institution_id: number
@@ -61,7 +73,7 @@ type StaffSearchResponse = StaffSearchItem | StaffSearchItem[] | null
 
 /** PUT /api/v1/staff/staffs/by-phone：按完整手机号精确查找人员。 */
 export async function searchStaffByPhone(phone: string) {
-  const result = await http.put<StaffSearchResponse>('/v1/staff/staffs/by-phone', { phone: phone.trim() })
+  const result = await http.get<StaffSearchResponse>('/v1/staff/staffs/by-phone', { phone: phone.trim() })
   if (!result) return []
   return Array.isArray(result) ? result : [result]
 }
@@ -114,13 +126,20 @@ export function getStaffDetail(id: number | string) {
   return http.get<StaffDetail>(`/v1/staff/staffs/${id}`)
 }
 
-export function updateStaff(id: number | string, data: Partial<StaffItem> & {
-  password?: string
-  gender?: number
-  id_card?: string
-  /** 服务授权编辑时提交的末级服务项目 ID。 */
-  service_ids?: number[]
-}) {
+/** 编辑人员使用全量可维护字段，避免只传变更项导致其他资料被覆盖。 */
+export interface StaffUpdatePayload {
+  institution_id: number
+  name: string
+  gender: number
+  phone: string
+  id_card: string
+  staff_type: number
+  position_code: string
+  status: number
+  service_ids: number[]
+}
+
+export function updateStaff(id: number | string, data: StaffUpdatePayload) {
   return http.put<null>(`/v1/staff/staffs/${id}`, data)
 }
 
@@ -156,5 +175,5 @@ export function getPositions() {
 
 /** ListAllServiceSimp：所有服务简要信息，按分类树状返回。 */
 export function getAllServicesSimp() {
-  return http.get<ServiceSimpleItem[]>('/v1/staff/services/simp')
+  return http.get<ServiceSimpleListResult>('/v1/staff/services/simp')
 }

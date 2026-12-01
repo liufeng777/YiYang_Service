@@ -9,13 +9,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { staffApi } from '@/api'
-import type { ServiceSimpleItem, StaffDetail } from '@/api/modules/staff'
+import type { StaffDetail } from '@/api/modules/staff'
 import ServiceSelect from './service-select'
+import { buildStaffUpdatePayload, getLeafServiceIds } from './shared'
 import './index.less'
-
-function getLeafServiceIds(items: ServiceSimpleItem[] = []): number[] {
-  return items.flatMap((item) => item.children?.length ? getLeafServiceIds(item.children) : [item.id])
-}
 
 export default function StaffAuthorize() {
   const navigate = useNavigate()
@@ -48,7 +45,7 @@ export default function StaffAuthorize() {
     if (!id || !detail) return
     setSaving(true)
     try {
-      await staffApi.updateStaff(id, { service_ids: selected })
+      await staffApi.updateStaff(id, buildStaffUpdatePayload(detail, { service_ids: selected }))
       message.success(`已提交 ${selected.length} 项服务授权`)
       navigate(`/staff/${id}`)
     } catch {

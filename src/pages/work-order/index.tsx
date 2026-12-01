@@ -11,7 +11,7 @@ import SensitiveText from '@/components/SensitiveText'
 import { workOrderApi } from '@/api'
 import DispatchBoard from './DispatchBoard'
 import { WO_STATUS_MAP, type WorkOrderItem } from '@/api/modules/work-order';
-import { formatDateTime } from '@/utils'
+import { formatDateTimeRange } from '@/utils'
 import './index.less'
 
 /** 工单状态 → 全局状态标签配色（对齐最新 WO_STATUS_MAP） */
@@ -135,16 +135,16 @@ export default function WorkOrderList() {
         </div>
       ),
     },
-    {
-      title: '联系人',
-      key: 'contact_name',
-      render: (_: unknown, row: WorkOrderItem) => (
-        <div className='table-cell'>
-          <strong><SensitiveText allowReveal={false} type="name" value={row.contact_name} /></strong>
-          <span className='table-cell__span'><SensitiveText allowReveal={false} type="phone" value={row.member_phone || row.contact_phone} /></span>
-        </div>
-      ),
-    },
+    // {
+    //   title: '联系人',
+    //   key: 'contact_name',
+    //   render: (_: unknown, row: WorkOrderItem) => (
+    //     <div className='table-cell'>
+    //       <strong><SensitiveText allowReveal={false} type="name" value={row.contact_name} /></strong>
+    //       <span className='table-cell__span'><SensitiveText allowReveal={false} type="phone" value={row.member_phone || row.contact_phone} /></span>
+    //     </div>
+    //   ),
+    // },
     { 
       title: '服务项目/时长(分钟)',
       dataIndex: 'service_name',
@@ -159,23 +159,23 @@ export default function WorkOrderList() {
     {
       title: '服务人员/时间',
       key: 'appointment',
-      render: (_: unknown, row: WorkOrderItem) => <div className='table-cell'>
-        {row.wo_status === 1 ? (
-          <>
-            <strong><SensitiveText plain type="name" value={row.expect_staff_name} /></strong>
-            <span className='table-cell__span'>
-              {row.expected_start_at ? formatDateTime(row.expected_start_at * 1000) : '-'}
-            </span>
-          </>
-        ) :(
-          <>
-            <strong><SensitiveText plain type="name" value={row.assigned_staff_name} /></strong>
-            <span className='table-cell__span'>
-              {row.assigned_at ? formatDateTime(row.assigned_at * 1000) : '-'}
-            </span>
-          </>
-        )}
+      render: (_: unknown, row: WorkOrderItem) => (
+        <div className='table-cell'>
+          <strong>
+            <SensitiveText
+              plain
+              type="name"
+              value={row.assigned_staff_name || row.expect_staff_name}
+            />
+          </strong>
+          <span className='table-cell__span'>
+            期望时间：{formatDateTimeRange(row.expected_start_at, row.expected_stop_at)}
+          </span>
+          <span className='table-cell__span'>
+            服务时间：{formatDateTimeRange(row.planned_start_at, row.planned_stop_at)}
+          </span>
         </div>
+      ),
     },
     {
       title: '工单状态',

@@ -1,5 +1,6 @@
 import { http } from '@/utils/request'
 import type { PageParams, PageResult } from '@/types/api'
+import type { WarningItem } from './warning'
 
 export const WO_STATUS_MAP: Record<number, string> = {
   1: '待派单', 2: '待接单(已派单)', 3: '待服务', 4: '服务中', 5: '已完成', 8: '已取消', 9: '服务终止',
@@ -18,6 +19,7 @@ export interface WorkOrderItem {
   expect_staff: number
   expect_staff_name: string
   expected_start_at: number
+  expected_stop_at: number
   id: number
   work_order_no: string
   member_id: number
@@ -35,7 +37,7 @@ export interface WorkOrderItem {
   duration: number
   service_name: string
   wo_status: number
-  stages: Array<{ name: string; time: number }>
+  stages: Array<{ name: string; time: number | null }>
 }
 
 export interface WorkOrderPhoto {
@@ -44,6 +46,34 @@ export interface WorkOrderPhoto {
   url?: string
   key?: string
   uploaded_at?: number
+}
+
+export interface ServiceConsumable {
+  consumable_id?: number
+  name?: string
+  count?: number
+  unit?: string
+}
+
+export interface ServiceRecord {
+  id?: number
+  work_order_id?: number
+  staff_id?: number
+  check_in_time?: number | null
+  check_in_lng?: number | null
+  check_in_lat?: number | null
+  check_in_photo?: string | null
+  service_content?: string | null
+  service_consumables?: ServiceConsumable[] | string | null
+  service_photos?: Array<string | { url?: string; photo_url?: string; title?: string; name?: string }> | string | null
+  vital_signs_before?: Record<string, unknown> | Array<Record<string, unknown>> | string | null
+  vital_signs_after?: Record<string, unknown> | Array<Record<string, unknown>> | string | null
+  customer_feedback?: string | null
+  satisfaction_score?: number | null
+  warning_id?: number
+  /** 1-待签到 2-待核验 3-服务中 4-服务后评估 5-完成前确认 6-完成 9-中止 */
+  status?: number
+  remark?: string | null
 }
 
 export interface ReassignLog {
@@ -61,11 +91,9 @@ export interface WorkOrderDetail extends WorkOrderItem {
   audit_at?: number
   assigned_by_name?: string
   confirmed_at?: number
-  checkin_at?: number
-  start_at?: number
-  finish_at?: number
-  photos?: WorkOrderPhoto[]
   reassign_logs?: ReassignLog[]
+  warnings?: WarningItem[]
+  records?: ServiceRecord[]
 }
 
 export interface WorkOrderListParams extends PageParams {

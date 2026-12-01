@@ -363,6 +363,23 @@
   margin-top: @spacing-xs;
 }
 
+.staff-auth-service {
+  display: inline-flex;
+  align-items: center;
+  gap: @spacing-2xs;
+}
+
+.staff-service-drawer__meta {
+  .text-auxiliary();
+  margin-bottom: @spacing-md;
+}
+
+.staff-service-drawer__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: @spacing-sm;
+}
+
 /* ===== 新增人员：固定类型区与操作区，仅表单内容滚动 ===== */
 .staff-create {
   .page-container__body {
@@ -393,6 +410,10 @@
   .staff-card {
     margin-bottom: @spacing-md;
   }
+}
+
+.staff-existing-alert {
+  margin-bottom: @spacing-lg;
 }
 
 .staff-create__type {
@@ -730,68 +751,25 @@
   }
 }
 
-.staff-service-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: @spacing-sm;
-  margin: @spacing-md 0;
-}
-
-.staff-service-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: @spacing-md;
-}
-
-.staff-service-item {
-  width: 100%;
+.staff-service-tree {
+  min-height: 120px;
+  margin-top: @spacing-md;
+  padding: @spacing-sm @spacing-md;
   border: 1px solid @color-border;
   border-radius: @radius-sm;
-  padding: @spacing-md @spacing-lg;
-  background: @color-bg-card;
-  color: @color-text-primary;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 
-  &--checked {
-    background: @color-health-banner-bg;
-    border-color: @color-primary;
+  .ant-tree {
+    background: transparent;
   }
 
-  &--disabled,
-  &:disabled {
-    cursor: not-allowed;
+  .ant-tree-treenode {
+    width: 100%;
+    padding: @spacing-2xs 0;
   }
 
-  &__head {
-    display: flex;
-    align-items: center;
-    gap: @spacing-sm;
-  }
-
-  &__check {
-    color: @color-primary;
-    font-size: 16px;
-  }
-
-  &__box {
-    width: 16px;
-    height: 16px;
-    border: 1px solid @color-border;
-    border-radius: @radius-xs;
-  }
-
-  &__name {
-    font-size: @font-size-body;
-    font-weight: @font-weight-body-medium;
-  }
-
-  &__meta {
-    display: block;
-    .text-auxiliary();
-    margin-top: @spacing-2xs;
-    padding-left: 24px;
+  .ant-tree-node-content-wrapper {
+    min-width: 0;
+    flex: 1;
   }
 }
 

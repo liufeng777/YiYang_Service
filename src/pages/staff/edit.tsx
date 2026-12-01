@@ -7,7 +7,7 @@ import PageContainer from '@/components/PageContainer'
 import { staffApi } from '@/api'
 import type { PositionItem, StaffDetail } from '@/api/modules/staff'
 import { useUserStore } from '@/store/modules/user'
-import { STAFF_TYPE_MAP } from './shared'
+import { buildStaffUpdatePayload, STAFF_TYPE_MAP } from './shared'
 import './index.less'
 
 interface StaffEditValues {
@@ -82,17 +82,17 @@ export default function StaffEdit() {
   }, [positions, detail])
 
   const handleSubmit = async (values: StaffEditValues) => {
-    if (!id) return
+    if (!id || !detail) return
     setSubmitting(true)
     try {
-      await staffApi.updateStaff(id, {
+      await staffApi.updateStaff(id, buildStaffUpdatePayload(detail, {
         name: values.name.trim(),
         gender: values.gender,
         phone: values.phone.trim(),
-        id_card: values.id_card?.trim() || undefined,
+        id_card: values.id_card?.trim() ?? '',
         position_code: values.position_code,
         status: values.enabled ? 1 : 0,
-      })
+      }))
       message.success('人员信息已更新')
       navigate(`/staff/${id}`)
     } catch {

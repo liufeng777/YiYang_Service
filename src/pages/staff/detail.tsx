@@ -6,14 +6,15 @@
  * - GET /api/v1/staff/staffs/:id/credentials  执业资质列表（§7.3）
  */
 import { useCallback, useEffect, useState } from 'react'
-import { App, Button, Segmented, Space, Spin } from 'antd'
-import { ArrowLeftOutlined } from '@ant-design/icons'
+import { App, Button, Drawer, Segmented, Space, Spin } from 'antd'
+import { ArrowLeftOutlined, CheckCircleFilled } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { staffApi } from '@/api'
 import type { CredentialItem, StaffDetail as StaffDetailData } from '@/api/modules/staff'
-import { STAFF_TYPE_MAP } from './shared'
+import ServiceSelect from './service-select'
+import { buildStaffUpdatePayload, getLeafServiceIds, STAFF_TYPE_MAP } from './shared'
 import './index.less'
 
 const PRO_TABS = ['基本信息', '执业资质', '服务授权']
@@ -32,6 +33,9 @@ export default function StaffDetail() {
   const [detail, setDetail] = useState<StaffDetailData | null>(null)
   const [credentials, setCredentials] = useState<CredentialItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [serviceDrawerOpen, setServiceDrawerOpen] = useState(false)
+  const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([])
+  const [savingServices, setSavingServices] = useState(false)
 
   const fetchDetail = useCallback(async () => {
     if (!id) return
@@ -77,6 +81,35 @@ export default function StaffDetail() {
         }
       },
     })
+  }
+
+  const openServiceDrawer = () => {
+    if (!detail) return
+    setSelectedServiceIds(getLeafServiceIds(detail.services))
+    setServiceDrawerOpen(true)
+  }
+
+  const closeServiceDrawer = () => {
+    if (savingServices) return
+    setServiceDrawerOpen(false)
+  }
+
+  const saveServices = async () => {
+    if (!detail) return
+    setSavingServices(true)
+    try {
+      await staffApi.updateStaff(
+        detail.id,
+        buildStaffUpdatePayload(detail, { service_ids: selectedServiceIds }),
+      )
+      message.success(`已保存 ${selectedServiceIds.length} 项服务授权`)
+      setServiceDrawerOpen(false)
+      await fetchDetail()
+    } catch {
+      // 保存失败时保留 Drawer 和当前选择，错误提示由拦截器统一处理
+    } finally {
+      setSavingServices(false)
+    }
   }
 
   const baseFields = detail
@@ -213,8 +246,8 @@ export default function StaffDetail() {
                   <div className="staff-card__sub">查看该人员已授权的机构服务项目</div>
                 </div>
                 <Space>
-                  <span className="staff-text--muted">共 {detail.services?.length ?? 0} 项</span>
-                  <Button type="primary" onClick={() => navigate(`/staff/${detail.id}/authorize`)}>
+                  <span className="staff-text--muted">共 {getLeafServiceIds(detail.services).length} 项</span>
+                  <Button type="primary" onClick={openServiceDrawer}>
                     配置服务授权
                   </Button>
                 </Space>
@@ -226,8 +259,9 @@ export default function StaffDetail() {
                     <span className="staff-text--muted">暂无授权服务项目</span>
                   ) : (
                     (detail.services ?? []).map((service) => (
-                      <span key={service.id} className="status-tag status-tag--teal">
-                        {service.name || `服务 #${service.id}`}（类型 {service.service_type}）
+                      <span key={service.id} className="status-tag status-tag--teal staff-auth-service">
+                        <CheckCircleFilled />
+                        <span>{service.name || `服务 #${service.id}`}</span>
                       </span>
                     ))
                   )}
@@ -237,6 +271,34 @@ export default function StaffDetail() {
           )}
         </Spin>
       </PageContainer>
+
+      <Drawer
+        title="配置服务授权"
+        extra={<span className="staff-text--muted">已选择 {selectedServiceIds.length} 项</span>}
+        width={560}
+        open={serviceDrawerOpen}
+        onClose={closeServiceDrawer}
+        closable={!savingServices}
+        maskClosable={!savingServices}
+        destroyOnHidden
+        footer={(
+          <div className="staff-service-drawer__footer">
+            <Button onClick={closeServiceDrawer} disabled={savingServices}>取消</Button>
+            <Button type="primary" loading={savingServices} onClick={saveServices}>保存服务授权</Button>
+          </div>
+        )}
+      >
+        <div className="staff-service-drawer__meta">
+          为{detail?.name ?? '该人员'}选择可承接的服务项目，保存时将提交人员的完整资料。
+        </div>
+        {detail && (
+          <ServiceSelect
+            value={selectedServiceIds}
+            onChange={setSelectedServiceIds}
+            disabled={savingServices}
+          />
+        )}
+      </Drawer>
     </div>
   )
 }

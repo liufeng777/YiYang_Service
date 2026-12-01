@@ -9,8 +9,8 @@
  * - POST /api/v1/staff/staffs           新增不存在的人员（§7.2）
  * - GET  /api/v1/staff/services/simp    服务分类树（专业人员服务授权）
  */
-import { useEffect, useMemo, useState } from 'react'
-import { AutoComplete, Button, Input, Select, Steps, Switch, App } from 'antd'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Alert, AutoComplete, Button, Input, Select, Steps, Switch, App } from 'antd'
 import { ArrowLeftOutlined, LoadingOutlined, SearchOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
@@ -83,6 +83,20 @@ export default function StaffCreate() {
   const [selectedStaff, setSelectedStaff] = useState<StaffSearchItem>()
   const existingStaffMatch = selectedStaff ?? phoneSearchResults.find((item) => item.phone === phone.trim())
 
+  const applyExistingStaff = useCallback((staff: StaffSearchItem) => {
+    setStep(1)
+    setName(staff.name)
+    setGender(staff.gender)
+    setIdCard(staff.id_card ?? '')
+    setPhone(staff.phone)
+    setStaffNo('')
+    setPassword('')
+    setEnabled(true)
+    setPositionCode(undefined)
+    setSelectedStaff(staff)
+    setPhoneSearchResults([])
+  }, [])
+
   useEffect(() => {
     const keyword = phone.trim()
     if (selectedStaff || !/^\d{11}$/.test(keyword)) {
@@ -99,6 +113,11 @@ export default function StaffCreate() {
       staffApi.searchStaffByPhone(keyword)
         .then((list) => {
           if (!active) return
+          const matchedStaff = list.find((item) => item.phone === keyword)
+          if (matchedStaff) {
+            applyExistingStaff(matchedStaff)
+            return
+          }
           setPhoneSearchResults(list)
           setPhoneSearched(true)
         })
@@ -116,28 +135,33 @@ export default function StaffCreate() {
       active = false
       clearTimeout(timer)
     }
-  }, [phone, selectedStaff, currentOrg?.id, message])
+  }, [phone, selectedStaff, currentOrg?.id, message, applyExistingStaff])
 
   const handleExistingStaffSelect = (selectedPhone: string) => {
     const staff = phoneSearchResults.find((item) => item.phone === selectedPhone)
     if (!staff) return
-
-    setStep(1)
-    setName(staff.name)
-    setGender(staff.gender)
-    setIdCard(staff.id_card ?? '')
-    setPhone(staff.phone)
-    // setStaffNo(staff.staff_no ?? '')
-    setPassword('')
-    setEnabled(true)
-    // setPositionCode(staff.position_code)
-    // setRelations(staff.institution_id === Number(currentOrg?.id) ? ['本机构在职'] : ['多点执业'])
-    setSelectedStaff(staff)
-    setPhoneSearchResults([])
+    applyExistingStaff(staff)
     message.success(`已回填${staff.name}的信息，请确认后加入当前机构`)
   }
 
+  const handlePhoneChange = (value: string) => {
+    const nextPhone = value.replace(/\D/g, '').slice(0, 11)
+    if (selectedStaff && selectedStaff.phone !== nextPhone) {
+      setSelectedStaff(undefined)
+      setName('')
+      setGender(undefined)
+      setIdCard('')
+      setStaffNo('')
+      setPassword('')
+      setPositionCode(undefined)
+      setEnabled(true)
+    }
+    setPhone(nextPhone)
+    setPhoneSearchResults([])
+  }
+
   const desc = useMemo(() => {
+    if (existingStaffMatch) return '该人员已存在，资料已锁定；核对后可直接添加到当前机构'
     if (type === 'normal') return '填写普通用户基础信息，所属机构默认为当前登录机构'
     const stepDesc = [
       '填写基本信息、人员角色与任职关系',
@@ -145,7 +169,7 @@ export default function StaffCreate() {
       '选择人员可执行的机构已开通服务项目',
     ][step - 1]
     return `步骤 ${step}/3：${stepDesc}`
-  }, [type, step])
+  }, [type, step, existingStaffMatch])
 
   const validatePassword = () => {
     if (!password) {
@@ -166,6 +190,10 @@ export default function StaffCreate() {
     }
     if (!/^\d{11}$/.test(phone.trim())) {
       message.warning('请输入完整的 11 位手机号')
+      return false
+    }
+    if (phoneSearching || !phoneSearched) {
+      message.warning('正在确认手机号是否已存在，请稍候')
       return false
     }
     const matchedStaff = selectedStaff ?? phoneSearchResults.find((item) => item.phone === phone.trim())
@@ -194,25 +222,28 @@ export default function StaffCreate() {
   }
 
   const doCreate = async (staffType: number) => {
-    if (!validateBase(false)) return
     if (!currentOrg?.id) {
       message.warning('未获取到当前机构，请重新选择机构')
       return
     }
+    if (!existingStaffMatch) {
+      if (!validateBase(false)) return
+      if (phoneSearching || !phoneSearched) {
+        message.warning('正在确认手机号是否已存在，请稍候')
+        return
+      }
+    }
+
     setSubmitting(true)
     try {
-      const normalizedPhone = phone.trim()
-      const searchResults = await staffApi.searchStaffByPhone(normalizedPhone)
-      const existingStaff = searchResults.find((item) => item.phone === normalizedPhone)
-        ?? (selectedStaff?.phone === normalizedPhone ? selectedStaff : undefined)
-
-      if (existingStaff) {
-        await staffApi.bindExistingStaff(existingStaff.id)
-        message.success('该人员已存在，已绑定到当前机构')
+      if (existingStaffMatch) {
+        await staffApi.bindExistingStaff(existingStaffMatch.id)
+        message.success(`已将${existingStaffMatch.name}添加到${institutionName ?? '当前机构'}`)
         navigate('/staff')
         return
       }
 
+      const normalizedPhone = phone.trim()
       if (!validatePassword() || (staffType === 2 && !validateCredential())) return
       const staff = await staffApi.createStaff({
         institution_id: Number(currentOrg.id),
@@ -255,12 +286,12 @@ export default function StaffCreate() {
   return (
     <div className="staff-page staff-create">
       <PageContainer
-        title={type === 'pro' ? '新增专业医护人员' : '新增普通用户'}
+        title={existingStaffMatch ? '添加已存在人员' : type === 'pro' ? '新增专业医护人员' : '新增普通用户'}
         description={desc}
         extra={<Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/staff')}>返回人员列表</Button>}
       >
         <div className="staff-create__layout">
-          {type === 'pro' && (
+          {type === 'pro' && !existingStaffMatch && (
             <div className="staff-create__header">
               <Steps
                 className="staff-steps"
@@ -276,14 +307,28 @@ export default function StaffCreate() {
         {(type === 'normal' || step === 1) && (
           <div className="staff-card">
             <div className="staff-section__title">
-              {type === 'pro' ? '人员基本信息' : '人员信息'}
+              {existingStaffMatch ? '已存在人员信息' : type === 'pro' ? '人员基本信息' : '人员信息'}
             </div>
+            {existingStaffMatch && (
+              <Alert
+                className="staff-existing-alert"
+                type="info"
+                showIcon
+                message={`检测到${existingStaffMatch.name}已存在`}
+                description={`人员资料已锁定，可直接添加到${institutionName ?? '当前机构'}。修改手机号可重新查询。`}
+              />
+            )}
             <div className="staff-form__grid">
               <div className="staff-field">
                 <div className="staff-field__label">
                   姓名 <span className="staff-required">*</span>
                 </div>
-                <Input placeholder="请输入姓名" value={name} onChange={(e) => setName(e.target.value)} />
+                <Input
+                  placeholder="请输入姓名"
+                  value={name}
+                  disabled={Boolean(existingStaffMatch) || submitting}
+                  onChange={(e) => setName(e.target.value)}
+                />
               </div>
               <div className="staff-field">
                 <div className="staff-field__label">
@@ -294,6 +339,7 @@ export default function StaffCreate() {
                   value={gender}
                   onChange={setGender}
                   options={staffApi.STAFF_GENDER_OPTIONS}
+                  disabled={Boolean(existingStaffMatch) || submitting}
                 />
               </div>
               <div className="staff-field">
@@ -310,22 +356,16 @@ export default function StaffCreate() {
                           <strong>{staff.name}</strong>
                           <span>{staff.phone}</span>
                         </div>
-                        {/* <div className="staff-phone-option__meta">
-                          {staff.referral_code} · {staff.institution_name || `机构 #${staff.institution_id}`}
-                        </div> */}
                       </div>
                     ),
                   }))}
                   filterOption={false}
                   defaultActiveFirstOption={false}
-                  notFoundContent={phoneSearching ? '正在查询…' : phoneSearched ? '未找到其他机构人员' : null}
-                  onChange={(value) => {
-                    const nextPhone = value.replace(/\D/g, '').slice(0, 11)
-                    setPhone(nextPhone)
-                    setSelectedStaff((current) => current?.phone === nextPhone ? current : undefined)
-                  }}
+                  notFoundContent={phoneSearching ? '正在查询…' : phoneSearched ? '未找到已存在人员，可继续填写新人员资料' : null}
+                  onChange={handlePhoneChange}
                   onSelect={handleExistingStaffSelect}
                   popupMatchSelectWidth={320}
+                  disabled={submitting}
                 >
                   <Input
                     placeholder="请输入完整的 11 位手机号查询人员"
@@ -335,10 +375,10 @@ export default function StaffCreate() {
                 </AutoComplete>
                 {existingStaffMatch ? (
                   <div className="staff-field__hint staff-field__hint--selected">
-                    该手机号已存在，保存时将直接绑定到{institutionName ?? '当前机构'}，不会重复创建人员，也无需设置初始密码。
+                    资料已锁定，仅可添加到{institutionName ?? '当前机构'}；修改手机号后解锁新人员表单。
                   </div>
                 ) : (
-                  <div className="staff-field__hint">输入完整手机号后自动检查；已存在人员可选择结果回填信息。</div>
+                  <div className="staff-field__hint">输入完整手机号后自动检查；已存在人员将自动回填并锁定资料。</div>
                 )}
               </div>
               <div className="staff-field">
@@ -349,7 +389,7 @@ export default function StaffCreate() {
                   placeholder={existingStaffMatch ? '已存在人员无需设置初始密码' : '6-20 位，需包含字母和数字'}
                   value={password}
                   maxLength={20}
-                  disabled={Boolean(existingStaffMatch)}
+                  disabled={Boolean(existingStaffMatch) || submitting}
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
@@ -358,6 +398,7 @@ export default function StaffCreate() {
                 <Input
                   placeholder="请输入身份证号"
                   value={idCard}
+                  disabled={Boolean(existingStaffMatch) || submitting}
                   onChange={(e) => setIdCard(e.target.value)}
                 />
               </div>
@@ -366,6 +407,7 @@ export default function StaffCreate() {
                 <Input
                   placeholder="请输入工号"
                   value={staffNo}
+                  disabled={Boolean(existingStaffMatch) || submitting}
                   onChange={(e) => setStaffNo(e.target.value)}
                 />
               </div>
@@ -379,21 +421,26 @@ export default function StaffCreate() {
               </div>
               <div className="staff-field">
                 <div className="staff-field__label">
-                  人员角色 <span className="staff-required">*</span>
+                  人员角色 {!existingStaffMatch && <span className="staff-required">*</span>}
                 </div>
                 <Select
-                  placeholder="请选择人员角色"
+                  placeholder={existingStaffMatch ? '添加已存在人员时无需设置' : '请选择人员角色'}
                   value={positionCode}
                   onChange={setPositionCode}
                   options={positionOptions}
                   showSearch
                   optionFilterProp="label"
+                  disabled={Boolean(existingStaffMatch) || submitting}
                 />
               </div>
               <div className="staff-field">
                 <div className="staff-field__label">账号状态</div>
                 <div className="staff-field__switch">
-                  <Switch checked={enabled} onChange={setEnabled} />
+                  <Switch
+                    checked={enabled}
+                    onChange={setEnabled}
+                    disabled={Boolean(existingStaffMatch) || submitting}
+                  />
                   <span>{enabled ? '启用' : '停用'}</span>
                 </div>
               </div>
@@ -426,7 +473,7 @@ export default function StaffCreate() {
         )}
 
         {/* 步骤 2：保持组件挂载，返回上一步时保留表单与已上传文件 */}
-        {type === 'pro' && (
+        {type === 'pro' && !existingStaffMatch && (
           <div hidden={step !== 2}>
             <CredentialUpload
               embedded
@@ -437,7 +484,7 @@ export default function StaffCreate() {
         )}
 
         {/* 步骤 3：读取真实服务分类树并选择末级服务项目 */}
-        {type === 'pro' && step === 3 && (
+        {type === 'pro' && !existingStaffMatch && step === 3 && (
           <div className="staff-card">
             <div className="staff-card__header">
               <div>
@@ -453,7 +500,18 @@ export default function StaffCreate() {
 
           {/* 底部操作：固定展示，不随表单滚动 */}
           <div className="staff-create__actions">
-            {type === 'normal' ? (
+            {existingStaffMatch ? (
+              <>
+                <Button onClick={() => navigate('/staff')}>取消</Button>
+                <Button
+                  type="primary"
+                  loading={submitting}
+                  onClick={() => doCreate(type === 'pro' ? 2 : 1)}
+                >
+                  添加到本机构
+                </Button>
+              </>
+            ) : type === 'normal' ? (
               <>
                 <Button onClick={() => navigate('/staff')}>取消</Button>
                 <Button type="primary" loading={submitting} onClick={() => doCreate(1)}>

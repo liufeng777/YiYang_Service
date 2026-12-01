@@ -1467,7 +1467,7 @@
                       "BearerAuth": []
                   }
               ],
-              "description": "聚合 home 我的今日任务与机构今日排班（服务排期）为工作台核心待办视图；lead/appointment/health/visit 各域暂无 home 聚合源，计数为 0。",
+              "description": "首页聚合（按角色：admin-\u003e经营看板，doctor/healthmgr-\u003e待办工作台）",
               "consumes": [
                   "application/json"
               ],
@@ -1477,60 +1477,11 @@
               "tags": [
                   "staff-工作台"
               ],
-              "summary": "今日工作概览",
               "parameters": [
                   {
                       "type": "integer",
-                      "description": "当前员工ID",
-                      "name": "staff_id",
-                      "in": "query"
-                  }
-              ],
-              "responses": {
-                  "200": {
-                      "description": "OK",
-                      "schema": {
-                          "$ref": "#/definitions/pkg.Response"
-                      }
-                  }
-              }
-          }
-      },
-      "/api/v1/staff/dashboard/warnings": {
-          "get": {
-              "security": [
-                  {
-                      "BearerAuth": []
-                  }
-              ],
-              "description": "透传 health 预警精简列表（本机构内分页常用顶部分页）。",
-              "consumes": [
-                  "application/json"
-              ],
-              "produces": [
-                  "application/json"
-              ],
-              "tags": [
-                  "staff-工作台"
-              ],
-              "summary": "首页预警快捷提示",
-              "parameters": [
-                  {
-                      "type": "integer",
-                      "description": "页码",
-                      "name": "page",
-                      "in": "query"
-                  },
-                  {
-                      "type": "integer",
-                      "description": "每页条数",
-                      "name": "page_size",
-                      "in": "query"
-                  },
-                  {
-                      "type": "integer",
-                      "description": "等级筛选",
-                      "name": "severity",
+                      "description": "指定日期 UTC 秒（缺省今天）",
+                      "name": "date",
                       "in": "query"
                   }
               ],
@@ -4013,6 +3964,7 @@
                       "BearerAuth": []
                   }
               ],
+              "description": "创建健康对象。姓名、手机号、身份证号三要素必填并做实名核验，核验不通过拒绝建档；核验通过置已实名。",
               "consumes": [
                   "application/json"
               ],
@@ -4088,6 +4040,52 @@
                       "required": true,
                       "schema": {
                           "type": "integer"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/members/{id}": {
+          "put": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "更新健康对象可编辑字段：gender(1男2女)/birthday/phone/emergency_contact/emergency_phone/active_status。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-健康会员"
+              ],
+              "summary": "编辑健康对象（member）",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "会员ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "description": "可编辑字段",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "type": "object"
                       }
                   }
               ],
@@ -7347,6 +7345,87 @@
               }
           }
       },
+      "/api/v1/staff/staffs/{id}/reset-password": {
+          "post": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-人员管理"
+              ],
+              "summary": "重置人员密码",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "人员ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/staffs/{id}/status": {
+          "put": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-人员管理"
+              ],
+              "summary": "启停人员状态",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "人员ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "description": "启停参数",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "$ref": "#/definitions/staff.ReqStaffPersonStatus"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
       "/api/v1/staff/upload": {
           "post": {
               "security": [
@@ -8870,6 +8949,22 @@
               "unit_symbol": {
                   "description": "单位符号",
                   "type": "string"
+              }
+          }
+      },
+      "staff.ReqStaffPersonStatus": {
+          "type": "object",
+          "required": [
+              "status"
+          ],
+          "properties": {
+              "resign_time": {
+                  "description": "离职时间(UTC秒)，选填",
+                  "type": "integer"
+              },
+              "status": {
+                  "description": "1-在职 9-离职，必填",
+                  "type": "integer"
               }
           }
       },
