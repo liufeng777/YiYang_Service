@@ -188,13 +188,16 @@ export default function OrderAuditDetail() {
                         <dt>服务项目</dt>
                         <dd>{textOrDash(order.service_name)}</dd>
                       </div>
-                      <div className="oa-info-grid__item oa-info-grid__item--wide">
+                      {/* <div className="oa-info-grid__item oa-info-grid__item--wide">
                         <dt>包含服务</dt>
                         <dd><TagList values={order.services} /></dd>
-                      </div>
+                      </div> */}
                       <div className="oa-info-grid__item oa-info-grid__item--wide">
                         <dt>服务耗材</dt>
-                        <dd><TagList values={order.consumables} emptyText="无耗材信息" /></dd>
+                        {/* <dd><TagList values={order.consumables} emptyText="无耗材信息" /></dd> */}
+                        <dd>{!!order.is_use_consumables ? (
+                          order.consumables_desc || '有耗材'
+                        ) : '无耗材'}</dd>
                       </div>
                     </dl>
                   </section>

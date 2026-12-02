@@ -60,6 +60,8 @@ export interface OrderDetail {
   address_detail: string
   address_region: string
   amount: string
+  is_use_consumables: number;
+  consumables_desc: string;
   consumables: string[]
   contact_name?: string
   contact_phone?: string
