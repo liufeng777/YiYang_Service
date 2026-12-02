@@ -80,7 +80,6 @@ export default function StaffCreate() {
   /* 其他机构人员查询 */
   const [phoneSearchResults, setPhoneSearchResults] = useState<StaffSearchItem[]>([])
   const [phoneSearching, setPhoneSearching] = useState(false)
-  const [phoneSearched, setPhoneSearched] = useState(false)
   const [selectedStaff, setSelectedStaff] = useState<StaffSearchItem>()
   const existingStaffMatch = selectedStaff ?? phoneSearchResults.find((item) => item.phone === phone.trim())
 
@@ -103,13 +102,11 @@ export default function StaffCreate() {
     if (selectedStaff || !/^\d{11}$/.test(keyword)) {
       setPhoneSearchResults([])
       setPhoneSearching(false)
-      setPhoneSearched(false)
       return
     }
 
     let active = true
     setPhoneSearching(true)
-    setPhoneSearched(false)
     const timer = setTimeout(() => {
       staffApi.searchStaffByPhone(keyword)
         .then((list) => {
@@ -120,12 +117,10 @@ export default function StaffCreate() {
             return
           }
           setPhoneSearchResults(list)
-          setPhoneSearched(true)
         })
         .catch(() => {
           if (!active) return
           setPhoneSearchResults([])
-          setPhoneSearched(false)
           setPhoneSearching(false)
           // message.error('人员查询失败，请稍后重试')
         })
@@ -161,7 +156,6 @@ export default function StaffCreate() {
     }
     setPhone(nextPhone)
     setPhoneSearchResults([])
-    setPhoneSearched(false)
   }
 
   const desc = useMemo(() => {

@@ -10,7 +10,6 @@ import type { DashboardOverview } from '@/api/modules/workbench'
 import { workbenchConfigs, defaultWorkbenchConfig } from './configs'
 import { applyRealData } from './view-model'
 import {
-  AlertBanner,
   MetricRow,
   MainPanel,
   StatsPanel,

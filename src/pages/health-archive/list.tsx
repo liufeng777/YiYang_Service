@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Card, Input, Select, Table } from 'antd'
+import { PlusOutlined } from '@ant-design/icons'
 import Tag from '@/components/StatusTag'
 import { useNavigate } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
@@ -11,14 +12,23 @@ import SensitiveText from '@/components/SensitiveText'
 import { healthArchiveApi } from '@/api'
 import { HEALTH_ACCESS_STATUS_MAP } from '@/api/modules/health-access'
 import { type ArchiveListItem } from '@/api/modules/health-archive'
+import { POSITIONS, type PositionCode, useUserStore } from '@/store/modules/user'
 import { formatDateTime } from '@/utils'
+import CreateMemberDrawer from './create-member-drawer'
 import './index.less'
 
 interface Filters { key: string; status?: number; }
 const EMPTY_FILTERS: Filters = { key: '' }
 
+/** 仅机构管理员和健管师可以实名建档。 */
+export function canCreateHealthArchive(positionCode?: PositionCode): boolean {
+  return positionCode === POSITIONS.ADMIN || positionCode === POSITIONS.HEALTH_MANAGER
+}
+
 export default function HealthArchiveList() {
   const navigate = useNavigate()
+  const positionCode = useUserStore((state) => state.userInfo?.positionCode)
+  const canCreate = canCreateHealthArchive(positionCode)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS)
   const [list, setList] = useState<ArchiveListItem[]>([])
@@ -26,6 +36,7 @@ export default function HealthArchiveList() {
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [createOpen, setCreateOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -41,8 +52,20 @@ export default function HealthArchiveList() {
   }, [page, pageSize, applied])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    if (!canCreate) setCreateOpen(false)
+  }, [canCreate])
+
   const search = () => { setPage(1); setApplied({ ...filters }) }
   const reset = () => { setFilters(EMPTY_FILTERS); setApplied(EMPTY_FILTERS); setPage(1) }
+  const onCreated = () => {
+    setCreateOpen(false)
+    if (page === 1) {
+      load()
+    } else {
+      setPage(1)
+    }
+  }
 
   const columns = [
     {
@@ -88,7 +111,16 @@ export default function HealthArchiveList() {
     <PageContainer
       title="健康档案"
       description="查看本机构已建档会员，维护病史、指标、慢病、目标与方案"
-      extra={<Button onClick={() => navigate('/health-record/metric-management')}>检测项管理</Button>}
+      extra={
+        <div className="archive-header-actions">
+          <Button onClick={() => navigate('/health-record/metric-management')}>检测项管理</Button>
+          {canCreate && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+              新增健康档案
+            </Button>
+          )}
+        </div>
+      }
     >
       <Card variant="borderless" className="filter-bar">
         <Input
@@ -115,6 +147,13 @@ export default function HealthArchiveList() {
           }}
         />
       </Card>
+      {canCreate && (
+        <CreateMemberDrawer
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          onCreated={onCreated}
+        />
+      )}
     </PageContainer>
   )
 }

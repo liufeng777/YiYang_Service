@@ -3,7 +3,6 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { App, Button, Checkbox, Empty, Input, Modal, Spin } from 'antd'
-import Tag from '@/components/StatusTag'
 import {
   ArrowLeftOutlined,
   CheckCircleFilled,
@@ -49,14 +48,14 @@ const VIEW_TEXT: Record<AuditView, string> = {
   rejected: '审核不通过',
 }
 
-function TagList({ values, emptyText = '未提供' }: { values?: string[]; emptyText?: string }) {
-  if (!values?.length) return <span className="oa-detail__empty-text">{emptyText}</span>
-  return (
-    <div className="oa-detail__tags">
-      {values.map((value, index) => <Tag key={`${value}-${index}`}>{value}</Tag>)}
-    </div>
-  )
-}
+// function TagList({ values, emptyText = '未提供' }: { values?: string[]; emptyText?: string }) {
+//   if (!values?.length) return <span className="oa-detail__empty-text">{emptyText}</span>
+//   return (
+//     <div className="oa-detail__tags">
+//       {values.map((value, index) => <Tag key={`${value}-${index}`}>{value}</Tag>)}
+//     </div>
+//   )
+// }
 
 export default function OrderAuditDetail() {
   const { id } = useParams<{ id: string }>()
