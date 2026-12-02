@@ -60,6 +60,26 @@ const clampStart = (m: number, dur: number) =>
 const isReassignOrder = (order: WorkOrderItem) =>
   [2, 3].includes(Number(order.wo_status))
 
+/** 当前人员不在可派单接口中时返回待分配池，不将不可派人员补入候选行。 */
+export function resolveReassignStaffId(
+  staffId: number | undefined,
+  candidates: DispatchCandidate[],
+): number {
+  return staffId && candidates.some((candidate) => candidate.id === staffId)
+    ? staffId
+    : POOL_STAFF_ID
+}
+
+/** 待分配池优先展示客户期望时间；仍在人员行上的改派单保留当前计划时间。 */
+export function getReassignPlanStartAt(
+  order: Pick<WorkOrderItem, 'expected_start_at' | 'planned_start_at'>,
+  staffId: number,
+): number | undefined {
+  const expectedAt = order.expected_start_at || undefined
+  const plannedAt = order.planned_start_at || undefined
+  return staffId === POOL_STAFF_ID ? expectedAt ?? plannedAt : plannedAt ?? expectedAt
+}
+
 export default function DispatchBoard({
   open,
   orders,
@@ -75,6 +95,7 @@ export default function DispatchBoard({
 }) {
   const { message } = App.useApp()
   const [candidates, setCandidates] = useState<Candidate[]>([])
+  const [candidatesLoaded, setCandidatesLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [plans, setPlans] = useState<Record<number, Plan>>({})
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -142,9 +163,10 @@ export default function DispatchBoard({
     [dayOrders, poolOrders],
   )
 
-  /* 打开时加载真实候选人员，无数据或请求失败均不生成演示人员。 */
+  /* 候选行只展示接口返回的可派单人员，不补入已离职、停用或其他不可派人员。 */
   useEffect(() => {
     if (!open) return
+    setCandidatesLoaded(false)
     setLoading(true)
     staffApi
       .getStaffList({ page: 1, page_size: 100, status: 1, staff_type: 2 })
@@ -157,37 +179,26 @@ export default function DispatchBoard({
           phone: staff.phone || '',
           upcoming_credential_expire: staff.upcoming_credential_expire,
         }))
-        /* 当前服务人员即使不在在职候选列表中，也保留其真实行以展示当前派单。 */
-        allOrders.filter(isReassignOrder).forEach((order) => {
-          if (!order.assigned_staff_id || nextCandidates.some((staff) => staff.id === order.assigned_staff_id)) return
-          nextCandidates.push({
-            id: order.assigned_staff_id,
-            name: order.assigned_staff_name || '当前服务人员',
-            position_name: '-',
-            title: '',
-            phone: '',
-            upcoming_credential_expire: false,
-          })
-        })
         setCandidates(nextCandidates)
+        setCandidatesLoaded(true)
       })
       .catch(() => {
-        // 错误提示由拦截器统一处理
+        // 错误提示由拦截器统一处理；请求失败时不擅自把当前工单改为待分配。
         setCandidates([])
+        setCandidatesLoaded(false)
       })
       .finally(() => setLoading(false))
   }, [open])
 
-  /* 按当前日期读取各员工已有工单；相同 work_order_no 的记录就是当前改派工单。 */
+  /* 候选人员就绪后读取员工已有工单；相同 work_order_no 的记录就是当前改派工单。 */
   useEffect(() => {
-    if (!open) return
+    if (!open || !candidatesLoaded) return
     setLoading(true)
     orderApi
       .getOrdersByStaff(dateStr)
       .then((res) => {
         const next = new Map<number, BusyBlock[]>()
         const matchedPlans: Array<{ order: WorkOrderItem; plan: Plan }> = []
-        const matchedStaff: Candidate[] = []
         res.list.forEach((staff) => {
           if (!staff.staff_id) return
           const blocks = (staff.work_orders ?? []).flatMap((item) => {
@@ -197,26 +208,21 @@ export default function DispatchBoard({
               order.work_order_no === item.work_order_no,
             )
             if (currentOrder) {
-              /* 当前改派单只渲染为可拖拽绿色方案块，不进入灰色占用块。 */
+              /* 待分配池使用期望时段；可派人员行仍使用当前计划时段。 */
               if (plannedStart) {
+                const staffId = resolveReassignStaffId(staff.staff_id, candidates)
+                const displayStartAt = getReassignPlanStartAt(currentOrder, staffId) ?? plannedStart.unix()
+                const displayStart = dayjs(displayStartAt * 1000)
                 matchedPlans.push({
                   order: currentOrder,
                   plan: {
-                    staffId: staff.staff_id,
+                    staffId,
                     startMin: clampStart(
-                      plannedStart.hour() * 60 + plannedStart.minute(),
+                      displayStart.hour() * 60 + displayStart.minute(),
                       durationOf(currentOrder),
                     ),
                     date: plannedStart.format('YYYY-MM-DD'),
                   },
-                })
-                matchedStaff.push({
-                  id: staff.staff_id,
-                  name: staff.staff_name || currentOrder.assigned_staff_name || '当前服务人员',
-                  position_name: '-',
-                  title: '',
-                  phone: '',
-                  upcoming_credential_expire: false,
                 })
               }
               return []
@@ -240,15 +246,6 @@ export default function DispatchBoard({
           next.set(staff.staff_id, blocks)
         })
         setSchedules(next)
-        if (matchedStaff.length > 0) {
-          setCandidates((prev) => {
-            const nextCandidates = [...prev]
-            matchedStaff.forEach((staff) => {
-              if (!nextCandidates.some((candidate) => candidate.id === staff.id)) nextCandidates.push(staff)
-            })
-            return nextCandidates
-          })
-        }
         if (matchedPlans.length > 0) {
           setPlans((prev) => {
             const nextPlans = { ...prev }
@@ -269,12 +266,12 @@ export default function DispatchBoard({
         setSchedules(new Map())
       })
       .finally(() => setLoading(false))
-  }, [open, dateStr])
+  }, [open, dateStr, candidates, candidatesLoaded])
 
-  /* 初始化方案：改派单取当前服务人员 + 当前计划时段；新派单取期望人员 + 期望时段。
-     新派单期望时间已过期时改取当前时间；无期望人员 / 时间的工单进入待分配池。 */
+  /* 候选人员返回后初始化方案：改派单的当前人员不可派时进入待分配池；
+     新派单取期望人员 + 期望时段，无期望人员 / 时间的工单同样进入待分配池。 */
   useEffect(() => {
-    if (!open) return
+    if (!open || !candidatesLoaded) return
     setPlans((prev) => {
       const next = { ...prev }
       const now = dayjs()
@@ -282,13 +279,14 @@ export default function DispatchBoard({
         if (next[o.id] || doneIds.includes(o.id)) return
         const exp = matchExpected(o)
         if (isReassignOrder(o)) {
-          const staffId = o.assigned_staff_id || exp?.id
-          /* 缺少当前人员时等待 by-staff 的工单号匹配结果，不默认放进待分配池。 */
-          if (!staffId) return
+          const currentStaffId = o.assigned_staff_id || exp?.id
+          const staffId = resolveReassignStaffId(currentStaffId, candidates)
           const plannedAt = o.planned_start_at || o.expected_start_at
           const planned = plannedAt ? dayjs(plannedAt * 1000) : null
-          const startMin = planned
-            ? clampStart(planned.hour() * 60 + planned.minute(), durationOf(o))
+          const displayAt = getReassignPlanStartAt(o, staffId)
+          const display = displayAt ? dayjs(displayAt * 1000) : null
+          const startMin = display
+            ? clampStart(display.hour() * 60 + display.minute(), durationOf(o))
             : BOARD_START
           next[o.id] = {
             staffId,
@@ -325,7 +323,7 @@ export default function DispatchBoard({
       (prev) => prev ?? allOrders.find((o) => !doneIds.includes(o.id))?.id ?? null,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, candidates, allOrders])
+  }, [open, candidates, candidatesLoaded, allOrders])
 
   /** 某工单方案的冲突：人员已有安排 + 同人员其他工单方案（池内工单不参与） */
   const conflictOf = (o: WorkOrderItem) => {

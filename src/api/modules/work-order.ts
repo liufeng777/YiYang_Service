@@ -3,7 +3,7 @@ import type { PageParams, PageResult } from '@/types/api'
 import type { WarningItem } from './warning'
 
 export const WO_STATUS_MAP: Record<number, string> = {
-  1: '待派单', 2: '待接单(已派单)', 3: '待服务', 4: '服务中', 5: '已完成', 8: '已取消', 9: '服务终止',
+  1: '待排单', 2: '待接单(已派单)', 3: '待服务', 4: '服务中', 5: '已完成', 8: '已取消', 9: '服务终止',
 }
 export const WO_CONTACT_STATUS_MAP: Record<number, string> = {
   1: '未到联系日', 2: '待联系', 3: '已确认', 4: '未接通', 5: '用户要求改期', 6: '用户取消',

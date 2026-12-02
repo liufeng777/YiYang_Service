@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react'
 import { Skeleton } from 'antd'
 import { ArrowRightOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
+import OrderNumberLink from '@/components/OrderNumberLink'
 import { useUserStore } from '@/store/modules/user'
 import { hasPathAccess } from '@/router/menu'
 import type {
@@ -96,6 +97,13 @@ export function MainPanel({ config, loading = false }: { config: MainPanelConfig
                 )}
                 <span className="wb-list__title">{item.title}</span>
               </div>
+              {item.orderNo && (
+                <OrderNumberLink
+                  className="wb-list__order"
+                  orderId={item.orderId}
+                  orderNo={item.orderNo}
+                />
+              )}
               {item.info && <span className="wb-list__info">{item.info}</span>}
               {item.tag && (
                 <span className={`status-tag status-tag--${item.tone === 'danger' ? 'red' : item.tone === 'success' ? 'green' : 'gray'}`}>

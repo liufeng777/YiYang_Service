@@ -7,6 +7,7 @@ import { Button, Spin } from 'antd'
 import { ArrowLeftOutlined, CheckCircleFilled } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
+import OrderNumberLink from '@/components/OrderNumberLink'
 import SensitiveText from '@/components/SensitiveText'
 import { orderApi } from '@/api'
 import type { OrderDetail } from '@/api/modules/order'
@@ -57,7 +58,9 @@ export default function WorkOrderAuditResult() {
           <div className="wo-card wo-result">
             <CheckCircleFilled className="wo-result__icon" />
             <div className="wo-result__title">服务订单审核通过</div>
-            <div className="wo-result__sub">订单编号：{order?.order_no || id || '-'}</div>
+            <div className="wo-result__sub">
+              订单编号：<OrderNumberLink orderId={order?.id ?? id} orderNo={order?.order_no} />
+            </div>
 
             <div className="wo-result__member">
               <div className="wo-result__member-name">

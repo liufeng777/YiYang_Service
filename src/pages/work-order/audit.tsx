@@ -7,6 +7,7 @@ import { Button, Descriptions, Empty, Input, Spin, message } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
+import OrderNumberLink from '@/components/OrderNumberLink'
 import SensitiveText from '@/components/SensitiveText'
 import { orderApi } from '@/api'
 import type { OrderDetail } from '@/api/modules/order'
@@ -109,7 +110,9 @@ export default function WorkOrderAudit() {
             </div>
             <div className="wo-member__side">
               <span>服务项目 {order?.service_name || '-'}</span>
-              <span>订单 {order?.order_no || (id ? `#${id}` : '-')}</span>
+              <span>
+                订单 <OrderNumberLink orderId={order?.id} orderNo={order?.order_no} />
+              </span>
             </div>
           </div>
 
@@ -148,7 +151,9 @@ export default function WorkOrderAudit() {
                     <span className="wo-card__sub">以下内容来自订单详情接口</span>
                   </div>
                   <Descriptions column={1} size="small">
-                    <Descriptions.Item label="订单编号">{order.order_no || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="订单编号">
+                      <OrderNumberLink orderId={order.id} orderNo={order.order_no} />
+                    </Descriptions.Item>
                     <Descriptions.Item label="服务项目">{order.service_name || '-'}</Descriptions.Item>
                     <Descriptions.Item label="服务明细">{order.services.join('、') || '-'}</Descriptions.Item>
                     <Descriptions.Item label="服务地址">{`${order.address_region}${order.address_detail}` || '-'}</Descriptions.Item>

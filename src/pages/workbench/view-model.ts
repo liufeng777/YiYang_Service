@@ -38,19 +38,19 @@ function memberText(memberName?: string, memberId?: number) {
 }
 
 export function orderToListItem(order: WorkbenchOrderItem): ListItem {
-  const title = order.service_name || order.order_no || '待审核订单'
   const createdAt = order.created_at
     ? formatDateTime(order.created_at * 1000, 'MM-DD HH:mm')
     : ''
   const amount = order.amount != null && order.amount !== '' ? formatAmount(order.amount) : ''
   return {
-    title,
+    title: order.service_name || '待审核订单',
     info: [
       memberText(order.member_name, order.member_id),
-      title !== order.order_no ? order.order_no : '',
       createdAt,
       amount,
     ].filter(Boolean).join(' · '),
+    orderId: order.order_id ?? order.id,
+    orderNo: order.order_no,
     tag: '待审核',
     tone: 'danger',
   }

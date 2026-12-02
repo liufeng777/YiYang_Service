@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Card, DatePicker, Input, Select, Table } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
+import OrderNumberLink from '@/components/OrderNumberLink'
 import SensitiveText from '@/components/SensitiveText'
 import { workOrderApi } from '@/api'
 import DispatchBoard from './DispatchBoard'
@@ -121,7 +122,9 @@ export default function WorkOrderList() {
       render: (_: unknown, row: WorkOrderItem) => (
         <div className='table-cell'>
           <strong>{row.work_order_no}</strong>
-          <span className='table-cell__span'>订单 {row.order_no || '-'}</span>
+          <span className="table-cell__span">
+            订单 <OrderNumberLink orderId={row.order_id} orderNo={row.order_no} />
+          </span>
         </div>
       ),
     },

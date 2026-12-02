@@ -357,7 +357,8 @@ export const routes: RouteConfig[] = [
       },
       {
         path: ':id',
-        meta: { title: '订单审核详情', hideInMenu: true },
+        // 工单等页面允许四岗位查看关联订单；审核操作仍在详情内按岗位隐藏。
+        meta: { title: '订单详情', hideInMenu: true, positions: ALL_POSITIONS },
         component: lazy(() => import('@/pages/order-audit/detail')),
       },
     ],

@@ -2,7 +2,7 @@ import { http } from '@/utils/request'
 import type { PageParams, PageResult } from '@/types/api'
 
 export const ORDER_STATUS_MAP: Record<number, string> = {
-  1: '待支付', 2: '待确认', 3: '生效中', 4: '已完成', 5: '已取消', 6: '已退款', 7: '退款中', 8: '退款待审批',
+  1: '待支付', 2: '待确认', 3: '生效中', 4: '已完成', 5: '已取消', 6: '已退款', 7: '退款中', 8: '退款待审批', 9: '审核不通过',
 }
 
 export interface OrderItem {
@@ -56,16 +56,36 @@ export function getOrdersByStaff(date?: string) {
   return http.get<StaffOrdersResponse>('/v1/staff/orders/by-staff', date ? { date } : {})
 }
 
+export interface OrderPayLog {
+  log_id?: number
+  order_id?: number
+  order_no?: string
+  order_type?: number
+  amount?: string
+  channel_type?: number
+  status?: number
+  transaction_id?: string
+  transaction_fee?: string
+  create_at?: number
+  paid_at?: number
+  matched_at?: number
+}
+
 export interface OrderDetail {
   address_detail: string
   address_region: string
   amount: string
-  is_use_consumables: number;
-  consumables_desc: string;
+  is_use_consumables: number
+  consumables_desc: string
   consumables: string[]
+  confirm_reason?: string
+  confirm_result?: number
+  confirmed_at?: number
+  confirmed_by?: number
+  confirmed_by_name?: string
   contact_name?: string
   contact_phone?: string
-  id: string
+  id: number | string
   institution_name: string
   member_age?: number
   member_chronic_disease: string[]
@@ -73,20 +93,33 @@ export interface OrderDetail {
   member_health_record: Array<{
     data_source: number
     is_abnormal: number
-    metric_id: number
+    metric_id?: number
+    metric_code?: string
     metric_name: string
     metric_value: string
     record_time: number
+    source_name?: string
     unit: string
   }>
   member_id: number
   member_name: string
   order_no: string
   order_status: number
+  pay_logs?: OrderPayLog[]
   remark: string
   service_id: number
   service_name: string
   services: string[]
+}
+
+export interface OrderListParams extends PageParams {
+  keyword?: string
+  /** 0-全部；其他值按订单状态精确筛选。 */
+  order_status?: number
+}
+
+export function getOrders(params: OrderListParams) {
+  return http.get<PageResult<OrderItem>>('/v1/staff/orders', { ...params })
 }
 
 export function getPendingConfirmOrders(params: PageParams & { keyword?: string }) {

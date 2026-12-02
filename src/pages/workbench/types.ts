@@ -58,6 +58,9 @@ export interface MetricItem extends Permissioned {
 export interface ListItem {
   title: string
   info?: string
+  /** 真实订单号及其详情 ID；缺少 ID 时仅展示订单号文本。 */
+  orderId?: number | string
+  orderNo?: string
   tag?: string
   tone?: 'danger' | 'success' | 'muted'
 }

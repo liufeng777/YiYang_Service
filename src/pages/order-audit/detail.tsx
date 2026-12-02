@@ -12,6 +12,7 @@ import {
   ExclamationCircleFilled,
   FileTextOutlined,
   MedicineBoxOutlined,
+  PayCircleOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -19,7 +20,9 @@ import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { orderApi } from '@/api'
-import { ORDER_STATUS_MAP, type OrderDetail } from '@/api/modules/order'
+import { ORDER_STATUS_MAP, type OrderDetail, type OrderPayLog } from '@/api/modules/order'
+import { hasPathAccess } from '@/router/menu'
+import { useUserStore } from '@/store/modules/user'
 import './index.less'
 
 const REJECT_REASONS = [
@@ -33,6 +36,7 @@ const REJECT_REASONS = [
 const fmt = (ts?: number | null) => (ts ? dayjs(ts * 1000).format('YYYY-MM-DD HH:mm') : '-')
 const genderText = (gender?: number) => (gender === 1 ? '男' : gender === 2 ? '女' : '-')
 const textOrDash = (value?: string | null) => value?.trim() || '-'
+const valueOrDash = (value?: string | number | null) => value == null || value === '' ? '-' : String(value)
 
 type AuditView = 'pending' | 'approved' | 'rejected'
 
@@ -46,6 +50,61 @@ const VIEW_TEXT: Record<AuditView, string> = {
   pending: '待审核',
   approved: '已审核',
   rejected: '审核不通过',
+}
+
+/** 已审核订单保留接口原始结果值，未提供枚举时不擅自转换业务含义。 */
+export function ReviewedOrderInfo({ order }: { order: OrderDetail }) {
+  if (order.order_status === 2) return null
+  return (
+    <dl className="oa-side-list oa-audit__details">
+      <div><dt>审核结果</dt><dd>{order.confirm_result === 1 ? '通过' : (order.confirm_result === 2 ? '拒绝' : '未知')}</dd></div>
+      {order.confirm_result === 2 && <div><dt>审核原因</dt><dd>{textOrDash(order.confirm_reason)}</dd></div>}
+      <div>
+        <dt>审核人</dt>
+        <dd><SensitiveText plain type="name" value={order.confirmed_by_name} /></dd>
+      </div>
+      <div><dt>审核时间</dt><dd>{fmt(order.confirmed_at)}</dd></div>
+    </dl>
+  )
+}
+
+/** 所有订单均展示支付日志，字段值直接来自 pay_logs。 */
+export function OrderPaymentLogs({ logs }: { logs?: OrderPayLog[] }) {
+  const items = logs ?? []
+  return (
+    <section className="oa-card oa-section oa-payments">
+      <div className="oa-section__header">
+        <div className="oa-section__heading">
+          <PayCircleOutlined />
+          <h3>支付记录</h3>
+        </div>
+        <span className="oa-section__hint">共 {items.length} 条</span>
+      </div>
+      {items.length > 0 ? (
+        <div className="oa-payment-list">
+          {items.map((log, index) => (
+            <article className="oa-payment-card" key={log.log_id ?? `${log.transaction_id}-${index}`}>
+              <div className="oa-payment-card__header">
+                <strong>支付日志{log.log_id != null ? ` #${log.log_id}` : ` ${index + 1}`}</strong>
+                <span>{log.amount != null && log.amount !== '' ? `¥ ${log.amount}` : '-'}</span>
+              </div>
+              <dl className="oa-payment-grid">
+                <div><dt>渠道类型</dt><dd>{valueOrDash(log.channel_type)}</dd></div>
+                <div><dt>支付状态</dt><dd>{valueOrDash(log.status)}</dd></div>
+                <div><dt>交易手续费</dt><dd>{log.transaction_fee != null && log.transaction_fee !== '' ? `¥ ${log.transaction_fee}` : '-'}</dd></div>
+                <div className="oa-payment-grid__wide"><dt>交易流水号</dt><dd>{textOrDash(log.transaction_id)}</dd></div>
+                <div><dt>支付时间</dt><dd>{fmt(log.paid_at)}</dd></div>
+                <div><dt>创建时间</dt><dd>{fmt(log.create_at)}</dd></div>
+                <div><dt>匹配时间</dt><dd>{fmt(log.matched_at)}</dd></div>
+              </dl>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无支付记录" />
+      )}
+    </section>
+  )
 }
 
 // function TagList({ values, emptyText = '未提供' }: { values?: string[]; emptyText?: string }) {
@@ -67,6 +126,10 @@ export default function OrderAuditDetail() {
   const [rejectOpen, setRejectOpen] = useState(false)
   const [reasons, setReasons] = useState<string[]>([])
   const [note, setNote] = useState('')
+  const permissions = useUserStore((state) => state.userInfo?.permissions)
+  const positionCode = useUserStore((state) => state.userInfo?.positionCode)
+  const canAudit = hasPathAccess('/order-audit', permissions ?? [], positionCode)
+  const canViewHealthRecord = hasPathAccess('/health-record', permissions ?? [], positionCode)
   const fetchDetail = useCallback(async () => {
     if (!id) return
     setLoading(true)
@@ -91,7 +154,7 @@ export default function OrderAuditDetail() {
   const address = [order?.address_region, order?.address_detail].filter(Boolean).join(' ')
 
   const onApprove = () => {
-    if (!id) return
+    if (!id || !canAudit) return
     modal.confirm({
       title: '确认审核通过？',
       content: '通过后订单将进入后续服务流程，请确认已核对服务内容及健康信息。',
@@ -117,7 +180,7 @@ export default function OrderAuditDetail() {
   }
 
   const onReject = async () => {
-    if (!id) return
+    if (!id || !canAudit) return
     if (reasons.length === 0) {
       message.warning('请至少选择一项不通过原因')
       return
@@ -145,13 +208,18 @@ export default function OrderAuditDetail() {
   return (
     <div className="oa-page oa-detail">
       <PageContainer
-        title="订单审核详情"
-        description={order ? (
-          <span >
-            订单号：<Button type="link" size="small">{order.order_no || '-'}</Button>
-          </span>
-        ) : '核对订单资料与健康信息'}
-        extra={<Button color="primary" variant="outlined" icon={<ArrowLeftOutlined />} onClick={() => navigate('/order-audit')}>返回审核列表</Button>}
+        title={canAudit ? '订单审核详情' : '订单详情'}
+        description={order ? `订单号：${order.order_no || '-'}` : '核对订单资料与健康信息'}
+        extra={(
+          <Button
+            color="primary"
+            variant="outlined"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate(canAudit ? '/order-audit' : '/work-order')}
+          >
+            {canAudit ? '返回审核列表' : '返回服务工单'}
+          </Button>
+        )}
       >
         <Spin spinning={loading}>
           {order ? (
@@ -207,9 +275,11 @@ export default function OrderAuditDetail() {
                         <UserOutlined />
                         <h3>服务对象与健康信息</h3>
                       </div>
-                      <Button size="small" disabled={!order.member_id} onClick={() => navigate(`/health-record/${order.member_id}`)}>
-                        查看完整健康档案
-                      </Button>
+                      {canViewHealthRecord && (
+                        <Button size="small" disabled={!order.member_id} onClick={() => navigate(`/health-record/${order.member_id}`)}>
+                          查看完整健康档案
+                        </Button>
+                      )}
                     </div>
 
                     <div className="oa-member">
@@ -266,7 +336,7 @@ export default function OrderAuditDetail() {
 
                 <aside className="oa-detail__aside">
                   <section className={`oa-card oa-section oa-audit oa-audit--${view}`}>
-                    {view === 'pending' ? (
+                    {view === 'pending' && canAudit ? (
                       <>
                         <div className="oa-section__heading"><CheckCircleFilled /><h3>审核决定</h3></div>
                         <p>请确认服务内容、服务对象健康信息及地址资料无误后提交审核。</p>
@@ -278,13 +348,20 @@ export default function OrderAuditDetail() {
                       </>
                     ) : (
                       <div className="oa-audit__result">
-                        {view === 'rejected' ? <ExclamationCircleFilled /> : <CheckCircleFilled />}
+                        {view === 'pending' ? <ClockCircleOutlined /> : view === 'rejected' ? <ExclamationCircleFilled /> : <CheckCircleFilled />}
                         <div>
                           <strong>{VIEW_TEXT[view]}</strong>
-                          <p>{view === 'rejected' ? '该订单未通过审核，不进入后续服务流程。' : '该订单已完成审核，可返回列表查看其他订单。'}</p>
+                          <p>
+                            {view === 'pending'
+                              ? '该订单尚未完成审核，当前账号仅可查看订单信息。'
+                              : view === 'rejected'
+                                ? '该订单未通过审核，不进入后续服务流程。'
+                                : '该订单已完成审核，可返回列表查看其他订单。'}
+                          </p>
                         </div>
                       </div>
                     )}
+                    <ReviewedOrderInfo order={order} />
                   </section>
                   <section className="oa-card oa-section">
                     <div className="oa-section__heading"><FileTextOutlined /><h3>订单信息</h3></div>
@@ -316,6 +393,8 @@ export default function OrderAuditDetail() {
                   
                 </aside>
               </div>
+
+              {/* <OrderPaymentLogs logs={order.pay_logs} /> */}
             </>
           ) : !loading ? (
             <div className="oa-card"><Empty description="暂未获取到订单详情" /></div>
@@ -324,7 +403,7 @@ export default function OrderAuditDetail() {
       </PageContainer>
 
       <Modal
-        open={rejectOpen}
+        open={canAudit && rejectOpen}
         onCancel={closeReject}
         footer={null}
         width={560}

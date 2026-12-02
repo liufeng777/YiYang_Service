@@ -392,6 +392,66 @@
   &--rejected &__result > .anticon { color: @color-risk-high; }
 }
 
+.oa-audit__details {
+  padding-top: @spacing-sm;
+  border-top: 1px solid @color-border;
+}
+
+/* 支付日志 */
+.oa-payments {
+  margin-top: @spacing-md;
+}
+
+.oa-payment-list {
+  display: flex;
+  flex-direction: column;
+  gap: @spacing-md;
+  margin-top: @spacing-md;
+}
+
+.oa-payment-card {
+  padding: @spacing-md;
+  background: @color-bg-active;
+  border: 1px solid @color-border;
+  border-radius: @radius-sm;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: @spacing-md;
+
+    strong { .text-body-medium(); }
+
+    span {
+      .text-body-medium();
+      color: @color-primary;
+    }
+  }
+}
+
+.oa-payment-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: @spacing-md @spacing-xl;
+  margin: @spacing-md 0 0;
+
+  > div { min-width: 0; }
+
+  &__wide { grid-column: span 2; }
+
+  dt {
+    .text-auxiliary();
+    margin-bottom: @spacing-2xs;
+  }
+
+  dd {
+    .text-body();
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* 审核不通过弹窗 */
 .oa-reject {
   &__tip {
@@ -445,6 +505,7 @@
     border-top: 1px solid @color-border;
   }
   .oa-health-grid { grid-template-columns: minmax(0, 1fr); }
+  .oa-payment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 480px) {
@@ -458,4 +519,6 @@
   }
   .oa-section__header { align-items: flex-start; }
   .oa-section__hint { display: none; }
+  .oa-payment-grid { grid-template-columns: minmax(0, 1fr); }
+  .oa-payment-grid__wide { grid-column: span 1; }
 }

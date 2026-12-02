@@ -10,6 +10,7 @@ import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import dayjs from 'dayjs'
 import PageContainer from '@/components/PageContainer'
+import OrderNumberLink from '@/components/OrderNumberLink'
 import SensitiveText from '@/components/SensitiveText'
 import { workOrderApi } from '@/api'
 import {
@@ -117,7 +118,12 @@ export default function WorkOrderDetail() {
     <div className="wo-page">
       <PageContainer
         title="服务工单详情"
-        description={`工单编号 ${detail?.work_order_no ?? '-'} · 关联订单 ${detail?.order_no ?? '-'}`}
+        description={(
+          <span>
+            工单编号 {detail?.work_order_no ?? '-'} · 关联订单{' '}
+            <OrderNumberLink orderId={detail?.order_id} orderNo={detail?.order_no} />
+          </span>
+        )}
         extra={<Button icon={<ArrowLeftOutlined />} color="primary" variant="outlined" onClick={() => navigate('/work-order')}>返回列表</Button>}
       >
         <Spin spinning={loading}>
@@ -145,7 +151,9 @@ export default function WorkOrderDetail() {
                       </div>
                       <div className="wo-kv">
                         <span className="wo-kv__label">关联订单</span>
-                        <span className="wo-kv__value">{detail.order_no || '-'}</span>
+                        <span className="wo-kv__value">
+                          <OrderNumberLink orderId={detail.order_id} orderNo={detail.order_no} />
+                        </span>
                       </div>
                       <div className="wo-kv">
                         <span className="wo-kv__label">服务项目</span>
