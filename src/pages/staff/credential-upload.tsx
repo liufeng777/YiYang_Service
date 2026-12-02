@@ -29,12 +29,15 @@ interface CredentialUploadProps {
   embedded?: boolean
   onDraftChange?: (draft: CredentialDraft) => void
   onUploadingChange?: (uploading: boolean) => void
+  /** 当前文件列表中的全部文件均已上传成功并取得 URL。 */
+  onUploadReadyChange?: (ready: boolean) => void
 }
 
 export default function CredentialUpload({
   embedded = false,
   onDraftChange,
   onUploadingChange,
+  onUploadReadyChange,
 }: CredentialUploadProps) {
   const navigate = useNavigate()
   const { id } = useParams()
@@ -44,9 +47,16 @@ export default function CredentialUpload({
   const [fileList, setFileList] = useState<UploadFile[]>([])
   const [uploadedUrls, setUploadedUrls] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
-  const [uploading, setUploading] = useState(false)
+  const [pendingUploadCount, setPendingUploadCount] = useState(0)
   const [submitting, setSubmitting] = useState(false)
-  const fileUrls = Object.values(uploadedUrls)
+  const fileUrls = fileList.flatMap((file) => {
+    const url = uploadedUrls[file.uid]
+    return file.status === 'done' && url ? [url] : []
+  })
+  const uploading = pendingUploadCount > 0
+  const uploadReady = !uploading && fileList.length > 0 && fileList.every(
+    (file) => file.status === 'done' && Boolean(uploadedUrls[file.uid]),
+  )
 
   useEffect(() => {
     if (embedded || !id) return
@@ -56,16 +66,31 @@ export default function CredentialUpload({
 
   useEffect(() => {
     if (!embedded) return
-    onDraftChange?.({ ...form.getFieldsValue(), file_urls: Object.values(uploadedUrls) })
-  }, [embedded, uploadedUrls, form, onDraftChange])
+    const completedFileUrls = fileList.flatMap((file) => {
+      const url = uploadedUrls[file.uid]
+      return file.status === 'done' && url ? [url] : []
+    })
+    onDraftChange?.({ ...form.getFieldsValue(), file_urls: completedFileUrls })
+  }, [embedded, fileList, uploadedUrls, form, onDraftChange])
 
   useEffect(() => {
     onUploadingChange?.(uploading)
   }, [onUploadingChange, uploading])
 
+  useEffect(() => {
+    onUploadReadyChange?.(uploadReady)
+  }, [onUploadReadyChange, uploadReady])
+
   const customRequest: UploadProps['customRequest'] = async (options) => {
     const file = options.file as File & { uid: string }
-    setUploading(true)
+    setPendingUploadCount((count) => count + 1)
+    // 重试同一文件时，旧 URL 不能继续作为本次上传成功的依据。
+    setUploadedUrls((prev) => {
+      if (!prev[file.uid]) return prev
+      const next = { ...prev }
+      delete next[file.uid]
+      return next
+    })
     try {
       const res = await uploadApi.uploadFile(file, 'credentials')
       if (!res.url) throw new Error('上传响应未包含 URL')
@@ -76,17 +101,21 @@ export default function CredentialUpload({
       options.onError?.(error as Error)
       message.error(`${options.filename}上传失败`)
     } finally {
-      setUploading(false)
+      setPendingUploadCount((count) => Math.max(0, count - 1))
     }
   }
 
   const submit = async () => {
     if (embedded || !id) return
-    const values = await form.validateFields()
-    if (!fileUrls.length) {
-      message.warning('请至少成功上传一份资质文件')
+    if (!uploadReady) {
+      message.warning(
+        uploading || fileUrls.length
+          ? '请等待所有资质文件上传成功后再保存'
+          : '请至少成功上传一份资质文件',
+      )
       return
     }
+    const values = await form.validateFields()
     setSubmitting(true)
     try {
       await staffApi.createCredential(id, {
@@ -140,7 +169,7 @@ export default function CredentialUpload({
         {!embedded && (
           <div className="staff-detail__actions">
             <Button onClick={() => navigate(`/staff/${id}`)}>取消</Button>
-            <Button type="primary" loading={submitting} disabled={uploading} onClick={submit}>保存资质</Button>
+            <Button type="primary" loading={submitting} disabled={!uploadReady} onClick={submit}>保存资质</Button>
           </div>
         )}
       </Card>

@@ -74,6 +74,7 @@ export default function StaffCreate() {
   const [submitting, setSubmitting] = useState(false)
   const [credentialDraft, setCredentialDraft] = useState<CredentialDraft>({ file_urls: [] })
   const [credentialUploading, setCredentialUploading] = useState(false)
+  const [credentialUploadReady, setCredentialUploadReady] = useState(false)
   const [serviceIds, setServiceIds] = useState<number[]>([])
 
   /* 其他机构人员查询 */
@@ -216,6 +217,10 @@ export default function StaffCreate() {
     }
     if (!credentialDraft.file_urls.length) {
       message.warning('请至少成功上传一份资质文件')
+      return false
+    }
+    if (!credentialUploadReady) {
+      message.warning('存在未上传成功的资质文件，请重试或删除后再继续')
       return false
     }
     return true
@@ -479,6 +484,7 @@ export default function StaffCreate() {
               embedded
               onDraftChange={setCredentialDraft}
               onUploadingChange={setCredentialUploading}
+              onUploadReadyChange={setCredentialUploadReady}
             />
           </div>
         )}
@@ -537,7 +543,12 @@ export default function StaffCreate() {
                     下一步：{PRO_STEPS[step]}
                   </Button>
                 ) : (
-                  <Button type="primary" loading={submitting} onClick={() => doCreate(2)}>
+                  <Button
+                    type="primary"
+                    loading={submitting}
+                    disabled={credentialUploading || !credentialUploadReady}
+                    onClick={() => doCreate(2)}
+                  >
                     提交并完成
                   </Button>
                 )}

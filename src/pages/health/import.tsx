@@ -1,9 +1,10 @@
 /**
  * 健康档案 - 批量导入（设计稿：上传与校验.png / 导入结果.png）
- * TODO: 导入相关接口 API v0.1 未定义，当前以本地状态演示完整流程
+ * 文件先经 /upload 获取 URL；TODO: 导入业务接口 API v0.1 未定义，校验与结果仍以本地状态演示
  */
 import { useState } from 'react'
-import { Button, Checkbox, Select, Upload } from 'antd'
+import { App, Button, Checkbox, Select, Upload } from 'antd'
+import type { UploadProps } from 'antd'
 import {
   CheckOutlined,
   DownloadOutlined,
@@ -13,6 +14,7 @@ import {
 } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
+import { uploadApi } from '@/api'
 import { mockImportPreview, mockImportResult } from './mock'
 import './index.less'
 
@@ -69,10 +71,51 @@ function ImportResult() {
 
 export default function HealthRecordImport() {
   const navigate = useNavigate()
-  const [fileName, setFileName] = useState<string | null>(mockImportPreview.fileName)
+  const { message } = App.useApp()
+  const [fileName, setFileName] = useState<string | null>(null)
+  const [fileUrl, setFileUrl] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadFailed, setUploadFailed] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [done, setDone] = useState(false)
   const p = mockImportPreview
+
+  const customRequest: UploadProps['customRequest'] = async (options) => {
+    const file = options.file as File
+    setUploading(true)
+    setFileName(file.name)
+    setFileUrl(null)
+    setUploadFailed(false)
+    setConfirmed(false)
+    try {
+      const res = await uploadApi.uploadFile(file, 'health-records')
+      if (!res.url) throw new Error('上传响应未包含 URL')
+      setFileUrl(res.url)
+      options.onSuccess?.(res)
+      message.success('文件上传成功，请核对校验结果')
+    } catch (error) {
+      setUploadFailed(true)
+      options.onError?.(error as Error)
+      message.error('文件上传失败，请删除后重新上传')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const removeFile = () => {
+    setFileName(null)
+    setFileUrl(null)
+    setUploadFailed(false)
+    setConfirmed(false)
+  }
+
+  const confirmImport = () => {
+    if (!fileUrl || uploading) {
+      message.warning('请等待文件上传成功后再确认导入')
+      return
+    }
+    setDone(true)
+  }
 
   if (done) {
     return (
@@ -148,18 +191,19 @@ export default function HealthRecordImport() {
             <Upload.Dragger
               className="hr-import__dragger"
               accept=".xlsx"
+              maxCount={1}
               showUploadList={false}
-              beforeUpload={(file) => {
-                setFileName(file.name)
-                return false
-              }}
+              customRequest={customRequest}
+              disabled={uploading}
             >
               <div className="hr-import__dragger-plus">
                 <PlusOutlined />
               </div>
               <div className="hr-import__dragger-text">拖拽或点击上传 Excel</div>
               <div className="hr-import__dragger-hint">单个文件不超过20MB，最多5000条记录</div>
-              <Button type="primary">选择文件</Button>
+              <Button type="primary" loading={uploading} disabled={uploading}>
+                {uploading ? '正在上传' : '选择文件'}
+              </Button>
             </Upload.Dragger>
 
             {fileName && (
@@ -168,8 +212,14 @@ export default function HealthRecordImport() {
                 <div className="hr-import__files">
                   <div className="hr-import__file-card">
                     <div className="hr-import__file-card-name">{fileName}</div>
-                    <div className="hr-import__file-card-meta">XLSX · 86KB · 120条</div>
-                    <Button type="link" danger size="small" onClick={() => setFileName(null)}>
+                    <div className="hr-import__file-card-meta">
+                      {uploading
+                        ? '文件上传中，请稍候'
+                        : uploadFailed
+                          ? '上传失败，请删除后重新上传'
+                          : 'XLSX · 86KB · 120条'}
+                    </div>
+                    <Button type="link" danger size="small" disabled={uploading} onClick={removeFile}>
                       删除
                     </Button>
                   </div>
@@ -181,9 +231,11 @@ export default function HealthRecordImport() {
                     </Button>
                   </div>
                 </div>
-                <div className="hr-import__parsed">
-                  <CheckOutlined /> 文件解析完成，请核对右侧校验与匹配结果
-                </div>
+                {fileUrl && (
+                  <div className="hr-import__parsed">
+                    <CheckOutlined /> 文件上传并解析完成，请核对右侧校验与匹配结果
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -192,12 +244,12 @@ export default function HealthRecordImport() {
           <div className="hr-card hr-import__card">
             <div className="hr-card__header">
               <span className="hr-card__title">2. 校验与匹配预览</span>
-              {fileName && <span className="status-tag status-tag--green">校验完成</span>}
+              {fileUrl && <span className="status-tag status-tag--green">校验完成</span>}
             </div>
             <div className="hr-import__desc">
               错误记录不会导入；重复档案只做关联，不新建第二份档案。
             </div>
-            {fileName ? (
+            {fileUrl ? (
               <>
                 <div className="hr-import__preview">
                   {previewFields.map((f) => (
@@ -216,7 +268,13 @@ export default function HealthRecordImport() {
                 </Checkbox>
               </>
             ) : (
-              <div className="hr-import__empty">上传文件后展示校验与匹配预览</div>
+              <div className="hr-import__empty">
+                {uploading
+                  ? '文件上传中，上传成功后展示校验与匹配预览'
+                  : uploadFailed
+                    ? '文件上传失败，请删除后重新上传'
+                    : '上传文件后展示校验与匹配预览'}
+              </div>
             )}
           </div>
         </div>
@@ -228,7 +286,11 @@ export default function HealthRecordImport() {
           </span>
           <div className="hr-import__footer-actions">
             <Button onClick={() => navigate('/health-record')}>取消</Button>
-            <Button type="primary" disabled={!fileName || !confirmed} onClick={() => setDone(true)}>
+            <Button
+              type="primary"
+              disabled={!fileUrl || uploading || !confirmed}
+              onClick={confirmImport}
+            >
               确认导入
             </Button>
           </div>
