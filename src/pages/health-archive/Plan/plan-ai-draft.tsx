@@ -10,7 +10,7 @@ interface DraftFormValues {
   requirement: string
   plan_type: number
   duration_days: number
-  use_health_record: boolean
+  use_health_record: number
 }
 
 function normalizeDraft(result: HealthPlanDraftResult): HealthPlanDraft {
@@ -47,7 +47,7 @@ export default function PlanAiDraft({ memberId, open, onClose, onApply }: {
     stopPolling()
     setTaskNo('')
     setResult(undefined)
-    form.setFieldsValue({ requirement: '', plan_type: 1, duration_days: 90, use_health_record: true })
+    form.setFieldsValue({ requirement: '', plan_type: 1, duration_days: 90, use_health_record: 1 })
     return stopPolling
   }, [open, form])
 
@@ -58,16 +58,31 @@ export default function PlanAiDraft({ memberId, open, onClose, onApply }: {
       setResult(next)
       if (next.status === 1) timer.current = setTimeout(() => { void poll(value) }, 2000)
       if (next.status === 3) message.error(next.error_msg || 'AI 草稿生成失败')
-    } catch { /* 拦截器提示，保留任务号供排查 */ }
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status
+      // 查询失败后恢复表单，尤其是文档约定的 404（不存在或缓存过期）不能停留在生成中。
+      setResult({
+        task_no: value,
+        status: 3,
+        error_msg: status === 404
+          ? 'AI 草稿不存在或已过期，请重新生成。'
+          : 'AI 草稿状态查询失败，请重新生成。',
+      })
+    }
   }
 
   const generate = async () => {
     const values = await form.validateFields()
     setGenerating(true)
     stopPolling()
+    setTaskNo('')
     setResult(undefined)
     try {
       const created = await planApi.createHealthPlanDraft(memberId, values)
+      if (!created.task_no) {
+        message.error('AI 生成接口未返回任务号，请重试')
+        return
+      }
       setTaskNo(created.task_no)
       setResult({ status: 1, task_no: created.task_no })
       void poll(created.task_no)
@@ -87,8 +102,8 @@ export default function PlanAiDraft({ memberId, open, onClose, onApply }: {
   return (
     <FormDrawer
       title="AI 生成健康方案草稿" open={open} onClose={() => { stopPolling(); onClose() }}
-      onSubmit={submit} confirmLoading={generating} width={680}
-      okText={result?.status === 2 ? '回填并编辑' : '开始生成'}
+      onSubmit={submit} confirmLoading={generatingDraft} width={680}
+      okText={result?.status === 2 ? '回填并编辑' : result?.status === 3 ? '重新生成' : '开始生成'}
     >
       <Alert
         type="info" showIcon className="plan-editor-alert"
@@ -107,7 +122,8 @@ export default function PlanAiDraft({ memberId, open, onClose, onApply }: {
             />
           </Form.Item>
           <Form.Item name="duration_days" label="执行周期（天）" rules={[{ required: true }]}><InputNumber min={1} precision={0} disabled={generatingDraft} className="archive-full-width" /></Form.Item>
-          <Form.Item name="use_health_record" label="参考健康档案" valuePropName="checked"><Switch disabled={generatingDraft} /></Form.Item>
+          <Form.Item name="use_health_record" label="参考健康档案" valuePropName="checked">
+            <Switch disabled={generatingDraft} onChange={(value) => form.setFieldsValue({ use_health_record: value ? 1 : 0 })} /></Form.Item>
         </div>
       </Form>
       {taskNo && <div className="plan-draft-task">任务号：{taskNo}</div>}

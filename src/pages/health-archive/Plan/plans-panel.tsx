@@ -91,7 +91,13 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
     setReviewing(true)
     try {
       await planApi.reviewHealthPlan(reviewPlan.id, { pass: reviewPlan.status === 1 ? true : reviewPass, remark: values.remark || undefined })
-      message.success(reviewPlan.status === 1 ? '方案已提交医生确认' : reviewPass ? '方案已由医生确认定稿' : '方案已驳回并退回草稿')
+      message.success(
+        reviewPlan.status === 1
+          ? '方案已提交医生确认'
+          : reviewPass
+            ? '方案已由医生确认定稿'
+            : '方案已驳回，仍保持医生确认状态',
+      )
       setReviewPlan(undefined)
       await load()
     } catch { /* 拦截器统一提示 */ } finally { setReviewing(false) }
@@ -289,7 +295,7 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
       >
         <Alert
           type="info" showIcon className="plan-review-alert"
-          message={reviewPlan?.status === 1 ? '健管师审核只执行通过，通过后进入医生确认。' : '医生通过后方案定稿；驳回后方案退回草稿，由健管师修改后重新提交。'}
+          message={reviewPlan?.status === 1 ? '健管师审核只执行通过，通过后进入医生确认。' : '医生通过后方案定稿；驳回后仍保持医生确认状态，可修改方案后再次审核。'}
           description="如需调整当前方案，可先使用审核期编辑，修改内容不会改变审批进度。"
         />
         <Form form={reviewForm} layout="vertical">
@@ -297,7 +303,7 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
             <Form.Item label="审核结果" required>
               <Radio.Group value={reviewPass} onChange={(event) => setReviewPass(event.target.value as boolean)}>
                 <Radio value>通过并定稿</Radio>
-                <Radio value={false}>驳回至草稿</Radio>
+                <Radio value={false}>驳回并保持当前状态</Radio>
               </Radio.Group>
             </Form.Item>
           )}

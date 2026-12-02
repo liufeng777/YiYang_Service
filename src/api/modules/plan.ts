@@ -83,6 +83,13 @@ export interface HealthPlanPayload {
   interventions: HealthPlanIntervention[]
 }
 
+export interface HealthPlanDraftRequest {
+  requirement: string
+  plan_type?: number
+  duration_days?: number
+  use_health_record?: number
+}
+
 export interface HealthPlanDraft {
   plan_type?: number
   health_intent?: string
@@ -115,23 +122,39 @@ export interface HealthPlanCheckin extends HealthPlanCheckinItem, ApiData {
   created_at?: number
 }
 
+/** checkin-stats 的真实响应字段；rate 为不带百分号的百分比字符串。 */
 export interface HealthPlanInterventionStat extends ApiData {
   intervention_id?: Id
+  interv_code?: string
   interv_name?: string
-  expected_count?: number
-  actual_count?: number
-  completion_rate?: number
-  missing_count?: number
-  consecutive_days?: number
+  due_times?: number
+  actual_times?: number
+  rate?: string | number
 }
 
 export interface HealthPlanCheckinStats extends ApiData {
-  completion_rate?: number
+  plan_id?: Id
+  due_times?: number
+  actual_times?: number
+  missing_times?: number
+  rate?: string | number
   consecutive_days?: number
-  expected_count?: number
-  actual_count?: number
-  missing_count?: number
   interv_stats?: HealthPlanInterventionStat[]
+}
+
+export interface HealthPlanCheckinDueItem extends ApiData {
+  intervention_id?: Id
+  interv_code?: string
+  interv_name?: string
+  field_type?: InterventionFieldType
+  checkin_freq_type?: 1 | 2
+  checkin_freq_value?: number
+  due_times?: number
+}
+
+export interface HealthPlanCheckinDue extends ApiData {
+  plan_id?: Id
+  list?: HealthPlanCheckinDueItem[]
 }
 
 /** checkin-dued / checkin-stats 的日期参数均为 UTC 秒。 */
@@ -156,13 +179,13 @@ export function updateHealthPlan(id: Id, data: HealthPlanPayload) {
   return http.put<HealthPlanDetail>(`/v1/staff/plans/${id}`, data)
 }
 
-export function createHealthPlanDraft(memberId: Id, data: {
-  requirement: string
-  plan_type?: number
-  duration_days?: number
-  use_health_record?: boolean
-}) {
-  return http.post<{ task_no: string; poll_url?: string }>(`/v1/staff/members/${memberId}/plan-drafts`, data)
+export function createHealthPlanDraft(memberId: Id, data: HealthPlanDraftRequest) {
+  // 仅提交文档允许的字段，避免把表单内部状态或其他扩展字段带入请求。
+  const payload: HealthPlanDraftRequest = { requirement: data.requirement.trim() }
+  if (data.plan_type !== undefined) payload.plan_type = Number(data.plan_type)
+  if (data.duration_days !== undefined) payload.duration_days = Number(data.duration_days)
+  if (data.use_health_record !== undefined) payload.use_health_record = Number(data.use_health_record)
+  return http.post<{ task_no: string; poll_url?: string }>(`/v1/staff/members/${memberId}/plan-drafts`, payload)
 }
 
 export function getHealthPlanDraft(taskNo: string) {
@@ -191,7 +214,7 @@ export function deleteHealthPlanCheckin(id: Id, checkinId: Id) {
 }
 
 export function getHealthPlanCheckinDue(id: Id, params?: PlanCheckinDateParams) {
-  return http.get<ApiData>(`/v1/staff/plans/${id}/checkin-dued`, { ...params })
+  return http.get<HealthPlanCheckinDue>(`/v1/staff/plans/${id}/checkin-dued`, { ...params })
 }
 
 export function getHealthPlanCheckinStats(id: Id, params?: PlanCheckinDateParams) {

@@ -28,6 +28,7 @@ const FIELD_LABELS: Record<string, string> = {
   action_desc: '干预说明', interv_basis: '干预依据', field_type: '字段类型',
   field_unit: '数值单位', field_value: '打卡数值', value_text: '打卡内容',
   expected_count: '应打卡次数', actual_count: '实打卡次数', missing_count: '缺失次数',
+  due_times: '应打卡次数', actual_times: '实打卡次数', missing_times: '缺失次数', rate: '达成率',
   consecutive_days: '连续打卡天数', interv_stats: '按干预统计', operated_at: '操作时间',
   operator_name: '操作人', role: '角色', result: '审核结果', error_msg: '失败原因',
 }

@@ -1,7 +1,7 @@
 /** 按干预记录打卡，并提供统计、应打卡、历史修改与删除。 */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  App, Button, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm,
+  App, Button, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Popconfirm,
   Select, Space, Spin, Table, Tabs,
 } from 'antd'
 import Tag from '@/components/StatusTag'
@@ -10,10 +10,10 @@ import type { Dayjs } from 'dayjs'
 import { planApi } from '@/api'
 import FormDrawer from '@/components/FormDrawer'
 import type {
-  HealthPlan, HealthPlanCheckin, HealthPlanCheckinItem,
+  HealthPlan, HealthPlanCheckin, HealthPlanCheckinDue, HealthPlanCheckinItem,
   HealthPlanCheckinStats, HealthPlanIntervention,
 } from '@/api/modules/plan'
-import { DataView, display, formatTimestamp } from './shared'
+import { display, formatTimestamp } from './shared'
 import { detailParts, interventionLabel, planTitle } from './plan-shared'
 
 const PAGE_SIZE = 10
@@ -49,9 +49,40 @@ function multiValue(value?: string): string[] {
   } catch { return value.split(',').filter(Boolean) }
 }
 
+const DUE_FIELD_TYPE_LABELS: Record<number, string> = {
+  1: '数值', 2: '文本', 3: '布尔', 4: '枚举', 5: '多选',
+}
+
+const CHECKIN_SOURCE = {
+  1: {
+    label: '会员手动',
+    className: 'status-tag--blue'
+  },
+  2: {
+    label: 'AI语音',
+    className: 'status-tag--teal'
+  },
+  3: {
+    label: '健管师代表',
+    className: 'status-tag--purper'
+  }
+}
+
+function dueFrequencyText(value?: number) {
+  if (value === 1) return '每日'
+  if (value === 2) return '每周'
+  return '-'
+}
+
 function rateText(value: unknown) {
-  if (typeof value !== 'number') return display(value)
-  return `${value >= 0 && value <= 1 ? value * 100 : value}%`
+  if (value == null || value === '') return '-'
+  const numericValue = Number(value)
+  if (!Number.isFinite(numericValue)) return display(value)
+  // 真实接口以字符串返回已经换算好的百分比；数字兼容旧的 0-1 比例。
+  const percent = typeof value === 'number' && numericValue >= 0 && numericValue <= 1
+    ? numericValue * 100
+    : numericValue
+  return `${Number(percent.toFixed(2))}%`
 }
 
 export default function PlanCheckins({ plan, onClose }: {
@@ -65,7 +96,7 @@ export default function PlanCheckins({ plan, onClose }: {
   const [interventions, setInterventions] = useState<HealthPlanIntervention[]>([])
   const [detailLoading, setDetailLoading] = useState(false)
   const [stats, setStats] = useState<HealthPlanCheckinStats>()
-  const [due, setDue] = useState<unknown>()
+  const [due, setDue] = useState<HealthPlanCheckinDue>()
   const [overviewLoading, setOverviewLoading] = useState(false)
   const [history, setHistory] = useState<HealthPlanCheckin[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -197,8 +228,6 @@ export default function PlanCheckins({ plan, onClose }: {
     return display(row.value_text ?? row.field_value)
   }
 
-  const overallStats = Object.fromEntries(Object.entries(stats ?? {}).filter(([key]) => key !== 'interv_stats'))
-
   return (
     <>
       <Drawer
@@ -222,17 +251,34 @@ export default function PlanCheckins({ plan, onClose }: {
               key: 'stats', label: '打卡统计',
               children: (
                 <Spin spinning={overviewLoading}>
-                  <DataView value={overallStats} />
+                  <Descriptions bordered size="small" column={{ xs: 2, sm: 3 }} className="plan-detail-summary">
+                    <Descriptions.Item label="方案 ID">{display(stats?.plan_id)}</Descriptions.Item>
+                    <Descriptions.Item label="应打卡次数">{display(stats?.due_times)}</Descriptions.Item>
+                    <Descriptions.Item label="实打卡次数">{display(stats?.actual_times)}</Descriptions.Item>
+                    <Descriptions.Item label="缺失次数">{display(stats?.missing_times)}</Descriptions.Item>
+                    <Descriptions.Item label="达成率">{rateText(stats?.rate)}</Descriptions.Item>
+                    <Descriptions.Item label="连续打卡天数">{display(stats?.consecutive_days)}</Descriptions.Item>
+                  </Descriptions>
                   <Table
-                    title={() => '按干预统计'} rowKey={(row) => String(row.intervention_id ?? JSON.stringify(row))}
-                    size="small" pagination={false} dataSource={stats?.interv_stats ?? []} scroll={{ x: 850 }}
+                    title={() => `按干预统计（${stats?.interv_stats?.length ?? 0}）`}
+                    rowKey={(row) => String(row.intervention_id ?? row.interv_code ?? JSON.stringify(row))}
+                    size="small" pagination={false} dataSource={stats?.interv_stats ?? []} scroll={{ x: 900 }}
                     columns={[
-                      { title: '干预', key: 'name', render: (_, row) => row.interv_name || interventionLabel(interventionMap.get(Number(row.intervention_id))) },
-                      { title: '应打卡', dataIndex: 'expected_count', width: 100, render: display },
-                      { title: '实打卡', dataIndex: 'actual_count', width: 100, render: display },
-                      { title: '缺失次数', dataIndex: 'missing_count', width: 100, render: display },
-                      { title: '达成率', dataIndex: 'completion_rate', width: 110, render: rateText },
-                      { title: '连续天数', dataIndex: 'consecutive_days', width: 100, render: display },
+                      { title: '干预名称', key: 'name', width: 180, render: (_, row) => row.interv_name || interventionLabel(interventionMap.get(Number(row.intervention_id))) },
+                      { title: '干预编码', dataIndex: 'interv_code', width: 140, render: display },
+                      { title: '应打卡次数', dataIndex: 'due_times', width: 110, render: display },
+                      { title: '实打卡次数', dataIndex: 'actual_times', width: 110, render: display },
+                      {
+                        title: '缺失次数', key: 'missing_times', width: 110,
+                        render: (_, row) => {
+                          const dueTimes = Number(row.due_times)
+                          const actualTimes = Number(row.actual_times)
+                          return Number.isFinite(dueTimes) && Number.isFinite(actualTimes)
+                            ? Math.max(0, dueTimes - actualTimes)
+                            : '-'
+                        },
+                      },
+                      { title: '达成率', dataIndex: 'rate', width: 110, render: rateText },
                     ]}
                   />
                 </Spin>
@@ -240,7 +286,31 @@ export default function PlanCheckins({ plan, onClose }: {
             },
             {
               key: 'due', label: '应打卡清单',
-              children: <Spin spinning={overviewLoading}><DataView value={due} /></Spin>,
+              children: (
+                <Spin spinning={overviewLoading}>
+                  <Table
+                    rowKey={(row) => String(row.intervention_id ?? row.interv_code ?? JSON.stringify(row))}
+                    size="small" pagination={false} dataSource={due?.list ?? []} scroll={{ x: 1000 }}
+                    columns={[
+                      { title: '干预名称', dataIndex: 'interv_name', width: 180, render: display },
+                      { title: '干预编码', dataIndex: 'interv_code', width: 160, render: display },
+                      {
+                        title: '字段类型', dataIndex: 'field_type', width: 110,
+                        render: (value) => DUE_FIELD_TYPE_LABELS[Number(value)] ?? display(value),
+                      },
+                      {
+                        title: '打卡频率', dataIndex: 'checkin_freq_type', width: 110,
+                        render: (value) => dueFrequencyText(Number(value)),
+                      },
+                      {
+                        title: '频率值', dataIndex: 'checkin_freq_value', width: 100,
+                        render: (value) => Number(value) > 0 ? value : '-',
+                      },
+                      { title: '应打卡次数', dataIndex: 'due_times', width: 120, render: display },
+                    ]}
+                  />
+                </Spin>
+              ),
             },
             {
               key: 'history', label: '打卡历史',
@@ -267,6 +337,9 @@ export default function PlanCheckins({ plan, onClose }: {
                       },
                       { title: '打卡时间', key: 'checkin_time', width: 170, render: (_, row) => formatTimestamp(row.checkin_time ?? row.created_at) },
                       {
+                        title: '打卡来源', key: 'source', dataIndex: 'source', width: 100, render: (v: number) => <span className={`${CHECKIN_SOURCE[v]?.className} status-tag`}>{CHECKIN_SOURCE[v]?.label}</span>
+                      },
+                      {
                         title: '操作', key: 'action', width: 150, fixed: 'right',
                         render: (_, row) => (
                           <Space>
@@ -278,7 +351,6 @@ export default function PlanCheckins({ plan, onClose }: {
                         ),
                       },
                     ]}
-                    expandable={{ expandedRowRender: (row) => <DataView value={row} /> }}
                     pagination={{
                       current: page, pageSize: PAGE_SIZE, total,
                       showTotal: (value) => `共 ${value} 条`,
