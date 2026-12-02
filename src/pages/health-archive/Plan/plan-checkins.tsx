@@ -53,7 +53,7 @@ const DUE_FIELD_TYPE_LABELS: Record<number, string> = {
   1: '数值', 2: '文本', 3: '布尔', 4: '枚举', 5: '多选',
 }
 
-const CHECKIN_SOURCE = {
+const CHECKIN_SOURCE: any = {
   1: {
     label: '会员手动',
     className: 'status-tag--blue'
@@ -337,7 +337,7 @@ export default function PlanCheckins({ plan, onClose }: {
                       },
                       { title: '打卡时间', key: 'checkin_time', width: 170, render: (_, row) => formatTimestamp(row.checkin_time ?? row.created_at) },
                       {
-                        title: '打卡来源', key: 'source', dataIndex: 'source', width: 100, render: (v: number) => <span className={`${CHECKIN_SOURCE[v]?.className} status-tag`}>{CHECKIN_SOURCE[v]?.label}</span>
+                        title: '打卡来源', key: 'source', dataIndex: 'source', width: 100, render: (v: any) => <span className={`${CHECKIN_SOURCE[v]?.className} status-tag`}>{CHECKIN_SOURCE[v]?.label}</span>
                       },
                       {
                         title: '操作', key: 'action', width: 150, fixed: 'right',

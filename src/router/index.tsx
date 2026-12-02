@@ -17,10 +17,12 @@ import Forbidden from '@/pages/error/403'
 function renderElement(route: RouteConfig, parentMeta?: RouteMeta) {
   const Component = route.component
   if (!Component) return null
-  // 子级未单独配置 permissions 时，继承导航的权限限制
-  const meta: RouteMeta = route.meta.permissions
-    ? route.meta
-    : { ...route.meta, permissions: parentMeta?.permissions }
+  // 子级未单独配置时，同时继承导航的岗位与权限限制。
+  const meta: RouteMeta = {
+    ...route.meta,
+    permissions: route.meta.permissions ?? parentMeta?.permissions,
+    positions: route.meta.positions ?? parentMeta?.positions,
+  }
   return (
     <RoleGuard meta={meta}>
       <Suspense fallback={<PageLoading />}>

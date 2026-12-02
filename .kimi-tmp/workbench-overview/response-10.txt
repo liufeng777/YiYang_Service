@@ -1,0 +1,110 @@
+{
+        "date": 1796140800,
+        "institution": 3,
+        "recent_activities": [
+            {
+                "activity_id": 48,
+                "activity_type": 1,
+                "cover_image": "",
+                "end_date": 1798732799,
+                "location": "消息测试",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1796054400,
+                "status": 2,
+                "target_crowd": "",
+                "title": "消息测试活动"
+            },
+            {
+                "activity_id": 42,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/f97483f3-0eab-4cc0-a344-b439dae07487.png",
+                "end_date": 1795968000,
+                "location": "金秋时节，金桔采摘",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795708800,
+                "status": 2,
+                "target_crowd": "60岁以上长者",
+                "title": "金桔采摘活动"
+            },
+            {
+                "activity_id": 41,
+                "activity_type": 1,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/031addbe-3915-493a-8a88-99a353cbf1c7.jpg",
+                "end_date": 1795881600,
+                "location": "关爱老年人膝关节健康",
+                "max_participants": 20,
+                "registered_count": 0,
+                "start_date": 1795708800,
+                "status": 2,
+                "target_crowd": "全体会员",
+                "title": "膝关节康复义诊"
+            },
+            {
+                "activity_id": 43,
+                "activity_type": 4,
+                "cover_image": "https://yiyang-data-admin.oss-cn-beijing.aliyuncs.com/uploads/admin/images/202611/2b937b77-c7e1-4ac4-bbe4-b04c2e543277.webp",
+                "end_date": 1795881600,
+                "location": "",
+                "max_participants": 20,
+                "registered_count": 1,
+                "start_date": 1795622400,
+                "status": 2,
+                "target_crowd": "全体健康会员",
+                "title": "重阳登高健康行"
+            }
+        ],
+        "role": "workbench",
+        "staff_id": 11,
+        "staff_name": "陈美民",
+        "workbench": {
+            "orders": {
+                "count": 3,
+                "done_count": 0,
+                "items": [
+                    {
+                        "amount": "0.05",
+                        "created_at": 1796190764,
+                        "expect_staff": 0,
+                        "member_id": 10,
+                        "member_name": "陈桂香",
+                        "order_id": 1077,
+                        "order_no": "SO261202G8AD",
+                        "service_name": "伤口拆线"
+                    },
+                    {
+                        "amount": "0.01",
+                        "created_at": 1796190792,
+                        "expect_staff": 0,
+                        "member_id": 10,
+                        "member_name": "陈桂香",
+                        "order_id": 1078,
+                        "order_no": "SO2612028ARR",
+                        "service_name": "伤口拆线"
+                    },
+                    {
+                        "amount": "0.02",
+                        "created_at": 1796191951,
+                        "expect_staff": 0,
+                        "member_id": 10,
+                        "member_name": "陈桂香",
+                        "order_id": 1079,
+                        "order_no": "SO261202SGHF",
+                        "service_name": "验收测试项目"
+                    }
+                ]
+            },
+            "plans": {
+                "audit_status": 2,
+                "count": 0,
+                "done_count": 0,
+                "items": []
+            },
+            "warnings": {
+                "count": 0,
+                "done_count": 0,
+                "items": []
+            }
+        }
+    }

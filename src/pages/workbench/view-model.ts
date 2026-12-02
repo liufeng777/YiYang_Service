@@ -1,4 +1,4 @@
-/** 将角色模板、overview 与权限合成为工作台展示配置。 */
+/** 将角色模板与 overview 合成为工作台展示配置。 */
 import type {
   DashboardOverview,
   DashboardRecentActivity,
@@ -12,8 +12,9 @@ import type {
   WorkbenchWorkOrderItem,
 } from '@/api/modules/workbench'
 import { maskName } from '@/components/SensitiveText'
-import { hasAnyPermission } from '@/router/menu'
-import { formatDateTime } from '@/utils'
+import { FOLLOWUP_STATUS_MAP, FOLLOWUP_TYPE_MAP } from '@/api/modules/followup'
+import { WO_STATUS_MAP } from '@/api/modules/work-order'
+import { formatAmount, formatDateTime } from '@/utils'
 import { formatOverviewValue, readOverviewField } from './fields'
 import type {
   ListItem,
@@ -27,8 +28,8 @@ const SEVERITY_TEXT: Record<number, string> = { 1: '低风险', 2: '中风险', 
 const POSITION_TEXT: Record<string, string> = {
   Admin: '医护管理员', Doctor: '执业医师', HealthMgr: '健管师', Caregiver: '照护人员',
 }
-const WO_STATUS_TEXT: Record<number, string> = {
-  1: '待派单', 2: '待接单', 3: '待服务', 4: '服务中', 5: '已完成', 8: '已取消', 9: '已终止',
+const ACTIVITY_TYPE_TEXT: Record<number, string> = {
+  1: '社区活动', 2: '康养旅游', 3: '健康课堂', 4: '健康活动', 5: '其他',
 }
 
 function memberText(memberName?: string, memberId?: number) {
@@ -37,10 +38,19 @@ function memberText(memberName?: string, memberId?: number) {
 }
 
 export function orderToListItem(order: WorkbenchOrderItem): ListItem {
+  const title = order.service_name || order.order_no || '待审核订单'
+  const createdAt = order.created_at
+    ? formatDateTime(order.created_at * 1000, 'MM-DD HH:mm')
+    : ''
+  const amount = order.amount != null && order.amount !== '' ? formatAmount(order.amount) : ''
   return {
-    title: order.service_name || order.order_no || '待审核订单',
-    info: [memberText(order.member_name, order.member_id), order.service_name ? order.order_no : '']
-      .filter(Boolean).join(' · '),
+    title,
+    info: [
+      memberText(order.member_name, order.member_id),
+      title !== order.order_no ? order.order_no : '',
+      createdAt,
+      amount,
+    ].filter(Boolean).join(' · '),
     tag: '待审核',
     tone: 'danger',
   }
@@ -69,11 +79,12 @@ export function followupToListItem(followup: WorkbenchFollowupItem): ListItem {
   const planTime = followup.plan_time
     ? formatDateTime(followup.plan_time * 1000, 'MM-DD HH:mm')
     : '时间待定'
+  const followupType = FOLLOWUP_TYPE_MAP[followup.followup_type ?? 0] ?? '随访任务'
   return {
-    title: `随访任务 #${followup.followup_id}`,
+    title: `${followupType} #${followup.followup_id}`,
     info: `${memberText(followup.member_name, followup.member_id)} · ${planTime}`,
-    tag: followup.status === 1 ? '待随访' : '待处理',
-    tone: followup.status === 1 ? 'danger' : 'muted',
+    tag: FOLLOWUP_STATUS_MAP[followup.status ?? 0] ?? '待处理',
+    tone: followup.status === 2 ? 'muted' : 'danger',
   }
 }
 
@@ -82,12 +93,18 @@ export function workOrderToListItem(workOrder: WorkbenchWorkOrderItem): ListItem
   const expectedAt = workOrder.expected_start_at
     ? formatDateTime(workOrder.expected_start_at * 1000, 'MM-DD HH:mm')
     : '时间待定'
+  const title = workOrder.service_name || workOrder.work_order_no || '服务工单'
+  const status = workOrder.wo_status ?? 0
   return {
-    title: workOrder.service_name || workOrder.work_order_no || '服务工单',
-    info: [memberText(workOrder.member_name, workOrder.member_id), staffName, expectedAt]
-      .filter(Boolean).join(' · '),
-    tag: WO_STATUS_TEXT[workOrder.wo_status ?? 0] ?? '待处理',
-    tone: [1, 2, 3].includes(workOrder.wo_status ?? 0) ? 'danger' : 'muted',
+    title,
+    info: [
+      memberText(workOrder.member_name, workOrder.member_id),
+      title !== workOrder.work_order_no ? workOrder.work_order_no : '',
+      staffName,
+      expectedAt,
+    ].filter(Boolean).join(' · '),
+    tag: WO_STATUS_MAP[status] ?? '待处理',
+    tone: status === 5 ? 'success' : [1, 2, 3].includes(status) ? 'danger' : 'muted',
   }
 }
 
@@ -107,11 +124,14 @@ export function appointmentToListItem(
 }
 
 export function activityToListItem(activity: DashboardRecentActivity): ListItem {
-  const date = activity.start_date ? formatDateTime(activity.start_date * 1000, 'MM-DD') : '日期待定'
-  const detail = activity.location || activity.target_crowd || '健康活动'
+  const startDate = activity.start_date ? formatDateTime(activity.start_date * 1000, 'MM-DD') : '日期待定'
+  const endDate = activity.end_date ? formatDateTime(activity.end_date * 1000, 'MM-DD') : ''
+  const date = endDate && endDate !== startDate ? `${startDate} ~ ${endDate}` : startDate
+  const type = ACTIVITY_TYPE_TEXT[activity.activity_type] ?? '健康活动'
+  const detail = activity.location || activity.target_crowd || '地点待定'
   return {
     title: activity.title || '健康活动',
-    info: `${date} · ${detail}`,
+    info: [date, type, detail].filter(Boolean).join(' · '),
     tag: activity.max_participants > 0
       ? `${activity.registered_count}/${activity.max_participants} 人`
       : `${activity.registered_count} 人报名`,
@@ -129,13 +149,12 @@ export function staffLoadToListItem(staff: DashboardStaffLoad): ListItem {
   }
 }
 
-/** 面板只从 overview 取数，不再合并独立预警接口。 */
+/** 面板由角色模板决定，只从 overview 取数；空分组也保留卡片和空态。 */
 export function buildMain(
   main: MainPanelConfig | undefined,
   overview: DashboardOverview | undefined,
-  permissions: string[],
 ): MainPanelConfig | undefined {
-  if (!main || !hasAnyPermission(main.permissions, permissions)) return undefined
+  if (!main) return undefined
   const workbench = overview?.workbench
   let items: ListItem[] = []
 
@@ -175,21 +194,17 @@ export function buildMain(
 export function buildSide(
   side: StatsPanelConfig | TrendPanelConfig | undefined,
   overview: DashboardOverview | undefined,
-  permissions: string[],
 ): StatsPanelConfig | TrendPanelConfig | undefined {
-  if (!side || !hasAnyPermission(side.permissions, permissions)) return undefined
+  if (!side) return undefined
 
   if (side.type === 'stats') {
     const items = side.items
-      .filter((item) => hasAnyPermission(item.permissions, permissions))
       .map((item) => ({ ...item, value: String(formatOverviewValue(item.key, overview)) }))
-    return items.length > 0 ? { ...side, items } : undefined
+    return { ...side, items }
   }
 
   const stats = side.stats
-    .filter((item) => hasAnyPermission(item.permissions, permissions))
     .map((item) => ({ ...item, value: String(formatOverviewValue(item.key, overview)) }))
-  if (stats.length === 0) return undefined
 
   const trend = overview?.dashboard?.wo_trend
   const values = trend?.values ?? []
@@ -210,34 +225,29 @@ export function buildSide(
 export function applyRealData(
   config: WorkbenchConfig,
   overview: DashboardOverview | undefined,
-  permissions: string[],
 ): WorkbenchConfig {
   const bannerCount = readOverviewField(config.banner?.key, overview)
   const numericBannerCount = Number(bannerCount)
   const banner = config.banner &&
-    hasAnyPermission(config.banner.permissions, permissions) &&
     bannerCount !== undefined && Number.isFinite(numericBannerCount) && numericBannerCount > 0
     ? { ...config.banner, count: numericBannerCount }
     : undefined
 
   const metrics = config.metrics
-    .filter((metric) => hasAnyPermission(metric.permissions, permissions))
     .map((metric) => ({ ...metric, value: formatOverviewValue(metric.key, overview) }))
 
   const panels = config.panels
-    ?.map((panel) => buildMain(panel, overview, permissions))
+    ?.map((panel) => buildMain(panel, overview))
     .filter((panel): panel is MainPanelConfig => Boolean(panel))
 
-  const main = config.main && hasAnyPermission(config.main.permissions, permissions)
-    ? config.main
-    : config.fallbackMain
+  const main = config.main ?? config.fallbackMain
 
   return {
     ...config,
     banner,
     metrics,
     panels,
-    main: buildMain(main, overview, permissions),
-    side: buildSide(config.side, overview, permissions),
+    main: buildMain(main, overview),
+    side: buildSide(config.side, overview),
   }
 }

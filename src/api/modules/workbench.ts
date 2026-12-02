@@ -55,6 +55,11 @@ export interface WorkbenchOrderItem {
   member_id?: number
   member_name?: string
   service_name?: string
+  /** 订单金额，后端按十进制字符串返回。 */
+  amount?: string
+  /** 下单时间，Unix 秒时间戳。 */
+  created_at?: number
+  expect_staff?: number
 }
 
 /** 方案初审 / 复核任务。 */

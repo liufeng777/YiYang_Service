@@ -4,7 +4,7 @@
  *        专业人员基本信息.png / 新增执业资质.png / 服务授权.png（新增专业医护人员，3 步向导）
  * 已对接：
  * - GET  /api/v1/staff/positions       岗位（人员角色）选项
- * - PUT  /api/v1/staff/staffs/by-phone 按完整手机号精确查找人员
+ * - GET  /api/v1/staff/staffs/by-phone 按完整手机号精确查找人员
  * - POST /api/v1/staff/staffs/existed-one 绑定已存在人员到当前机构
  * - POST /api/v1/staff/staffs           新增不存在的人员（§7.2）
  * - GET  /api/v1/staff/services/simp    服务分类树（专业人员服务授权）
@@ -125,7 +125,9 @@ export default function StaffCreate() {
         .catch(() => {
           if (!active) return
           setPhoneSearchResults([])
-          message.error('人员查询失败，请稍后重试')
+          setPhoneSearched(false)
+          setPhoneSearching(false)
+          // message.error('人员查询失败，请稍后重试')
         })
         .finally(() => {
           if (active) setPhoneSearching(false)
@@ -159,6 +161,7 @@ export default function StaffCreate() {
     }
     setPhone(nextPhone)
     setPhoneSearchResults([])
+    setPhoneSearched(false)
   }
 
   const desc = useMemo(() => {
@@ -193,10 +196,10 @@ export default function StaffCreate() {
       message.warning('请输入完整的 11 位手机号')
       return false
     }
-    if (phoneSearching || !phoneSearched) {
-      message.warning('正在确认手机号是否已存在，请稍候')
-      return false
-    }
+    // if (phoneSearching || !phoneSearched) {
+    //   message.warning('正在确认手机号是否已存在，请稍候')
+    //   return false
+    // }
     const matchedStaff = selectedStaff ?? phoneSearchResults.find((item) => item.phone === phone.trim())
     if (checkPassword && !matchedStaff && !validatePassword()) return false
     return true
@@ -233,10 +236,10 @@ export default function StaffCreate() {
     }
     if (!existingStaffMatch) {
       if (!validateBase(false)) return
-      if (phoneSearching || !phoneSearched) {
-        message.warning('正在确认手机号是否已存在，请稍候')
-        return
-      }
+      // if (phoneSearching || !phoneSearched) {
+      //   message.warning('正在确认手机号是否已存在，请稍候')
+      //   return
+      // }
     }
 
     setSubmitting(true)
@@ -366,7 +369,7 @@ export default function StaffCreate() {
                   }))}
                   filterOption={false}
                   defaultActiveFirstOption={false}
-                  notFoundContent={phoneSearching ? '正在查询…' : phoneSearched ? '未找到已存在人员，可继续填写新人员资料' : null}
+                  notFoundContent={phoneSearching ? '正在查询…' : null}
                   onChange={handlePhoneChange}
                   onSelect={handleExistingStaffSelect}
                   popupMatchSelectWidth={320}

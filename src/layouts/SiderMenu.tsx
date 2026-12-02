@@ -1,7 +1,7 @@
 /**
  * 侧边栏菜单
  * 菜单数据由 @/router/menu 根据路由配置自动生成，
- * 并按当前登录用户的权限码过滤（路由 meta.permissions 控制可见性）
+ * 并按当前登录用户的 positionCode 和权限码过滤（与路由守卫共用规则）
  */
 import { useMemo } from 'react'
 import { Menu } from 'antd'
@@ -28,8 +28,12 @@ export default function SiderMenu() {
   const location = useLocation()
   const collapsed = useAppStore((state) => state.collapsed)
   const permissions = useUserStore((state) => state.userInfo?.permissions ?? EMPTY_PERMISSIONS)
+  const positionCode = useUserStore((state) => state.userInfo?.positionCode)
 
-  const items = useMemo(() => buildMenuItems(permissions), [permissions])
+  const items = useMemo(
+    () => buildMenuItems(permissions, positionCode),
+    [permissions, positionCode],
+  )
   const selectedKeys = useMemo(() => {
     // 二级菜单取完整路径作为 key，一级菜单取一级路径
     const matched = items

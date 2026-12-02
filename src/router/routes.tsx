@@ -34,6 +34,7 @@ import {
   TeamOutlined,
 } from '@ant-design/icons'
 import type { LazyExoticComponent, ComponentType } from 'react'
+import type { PositionCode } from '@/store/modules/user'
 
 export type LazyComponent = LazyExoticComponent<ComponentType>
 
@@ -79,6 +80,11 @@ export const PERMISSIONS = {
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
 
+/** 一级导航的岗位可见范围，与 user store 中四岗位权限集合保持一致。 */
+const ALL_POSITIONS: PositionCode[] = ['Admin', 'Doctor', 'HealthMgr', 'Caregiver']
+const HEALTH_POSITIONS: PositionCode[] = ['Admin', 'Doctor', 'HealthMgr']
+const ADMISSION_POSITIONS: PositionCode[] = ['Admin', 'HealthMgr']
+
 export interface RouteMeta {
   /** 菜单 / 面包屑显示名称 */
   title: string
@@ -90,9 +96,11 @@ export interface RouteMeta {
   public?: boolean
   /** 侧边栏分组标题（相同 group 的相邻导航归入一组，仅作展示分组） */
   group?: string
+  /** 允许访问的岗位；配置后优先于权限码，保证四岗位导航范围固定。 */
+  positions?: PositionCode[]
   /**
    * 允许访问的权限码列表（拥有任一即可）。
-   * 不配置（undefined）表示所有登录用户可见；配置后侧边栏与路由均按权限码过滤
+   * 未配置 positions 时使用；不配置表示所有登录用户可见。
    */
   permissions?: string[]
 }
@@ -110,7 +118,10 @@ export interface RouteConfig {
 export const routes: RouteConfig[] = [
   {
     path: '/workbench',
-    meta: { title: '工作台', icon: <DashboardOutlined />, permissions: [PERMISSIONS.DASHBOARD] },
+    meta: {
+      title: '工作台', icon: <DashboardOutlined />,
+      positions: ALL_POSITIONS, permissions: [PERMISSIONS.DASHBOARD],
+    },
     children: [
       {
         path: '',
@@ -123,7 +134,10 @@ export const routes: RouteConfig[] = [
   /* ===== 健康管理 ===== */
   {
     path: '/health-record',
-    meta: { title: '健康档案', icon: <FolderOutlined />, group: '健康管理', permissions: [PERMISSIONS.HEALTH_VIEW] },
+    meta: {
+      title: '健康档案', icon: <FolderOutlined />, group: '健康管理',
+      positions: HEALTH_POSITIONS, permissions: [PERMISSIONS.HEALTH_VIEW],
+    },
     children: [
       {
         path: '',
@@ -144,7 +158,10 @@ export const routes: RouteConfig[] = [
   },
   {
     path: '/member',
-    meta: { title: '健康会员', icon: <TeamOutlined />, group: '健康管理', permissions: [PERMISSIONS.HEALTH_VIEW] },
+    meta: {
+      title: '健康会员', icon: <TeamOutlined />, group: '健康管理',
+      positions: HEALTH_POSITIONS, permissions: [PERMISSIONS.HEALTH_VIEW],
+    },
     children: [
       {
         path: '',
@@ -270,7 +287,10 @@ export const routes: RouteConfig[] = [
   // },
   {
     path: '/followup',
-    meta: { title: '随访管理', icon: <ScheduleOutlined />, group: '健康管理', permissions: [PERMISSIONS.FOLLOWUP] },
+    meta: {
+      title: '随访管理', icon: <ScheduleOutlined />, group: '健康管理',
+      positions: ADMISSION_POSITIONS, permissions: [PERMISSIONS.FOLLOWUP],
+    },
     children: [
       {
         path: '',
@@ -296,7 +316,10 @@ export const routes: RouteConfig[] = [
   },
   {
     path: '/warning',
-    meta: { title: '健康预警', icon: <AlertOutlined />, group: '健康管理', permissions: [PERMISSIONS.WARN_VIEW] },
+    meta: {
+      title: '健康预警', icon: <AlertOutlined />, group: '健康管理',
+      positions: HEALTH_POSITIONS, permissions: [PERMISSIONS.WARN_VIEW],
+    },
     children: [
       {
         path: '',
@@ -323,9 +346,8 @@ export const routes: RouteConfig[] = [
       title: '订单审核',
       icon: <AuditOutlined />,
       group: '服务履约',
-      // 订单审核对接 orders 接口：order:view 为审核岗（医生）权限，
-      // 兼容仅有工单查看权限的历史角色，避免既有菜单可见性回退
-      permissions: [PERMISSIONS.ORDER_VIEW, PERMISSIONS.WO_VIEW],
+      positions: HEALTH_POSITIONS,
+      permissions: [PERMISSIONS.ORDER_VIEW],
     },
     children: [
       {
@@ -346,6 +368,7 @@ export const routes: RouteConfig[] = [
       title: '服务工单',
       icon: <ToolOutlined />,
       group: '服务履约',
+      positions: ALL_POSITIONS,
       permissions: [PERMISSIONS.WO_VIEW],
     },
     children: [
@@ -366,7 +389,10 @@ export const routes: RouteConfig[] = [
   /* ===== 活动与客户运营 ===== */
   {
     path: '/health-activity',
-    meta: { title: '健康活动', icon: <CarryOutOutlined />, group: '活动与客户运营', permissions: [PERMISSIONS.ACTIVITY_VIEW] },
+    meta: {
+      title: '健康活动', icon: <CarryOutOutlined />, group: '活动与客户运营',
+      positions: ALL_POSITIONS, permissions: [PERMISSIONS.ACTIVITY_VIEW],
+    },
     children: [
       {
         path: '',
@@ -397,7 +423,10 @@ export const routes: RouteConfig[] = [
   },
   {
     path: '/consultation',
-    meta: { title: '咨询管理', icon: <MessageOutlined />, group: '活动与客户运营', permissions: [PERMISSIONS.CONSULT_VIEW] },
+    meta: {
+      title: '咨询管理', icon: <MessageOutlined />, group: '活动与客户运营',
+      positions: ADMISSION_POSITIONS, permissions: [PERMISSIONS.CONSULT_VIEW],
+    },
     children: [
       {
         path: '',
@@ -413,6 +442,7 @@ export const routes: RouteConfig[] = [
       title: '入住协同',
       icon: <HomeOutlined />,
       group: '活动与客户运营',
+      positions: ADMISSION_POSITIONS,
       permissions: [PERMISSIONS.APPT_VIEW, PERMISSIONS.LEAD_VIEW],
     },
     children: [
@@ -427,7 +457,10 @@ export const routes: RouteConfig[] = [
   /* ===== 组织与人员 ===== */
   {
     path: '/organization',
-    meta: { title: '机构信息', icon: <BankOutlined />, group: '组织与人员', permissions: [PERMISSIONS.ORG_VIEW] },
+    meta: {
+      title: '机构信息', icon: <BankOutlined />, group: '组织与人员',
+      positions: ALL_POSITIONS, permissions: [PERMISSIONS.ORG_VIEW],
+    },
     children: [
       {
         path: '',
@@ -438,7 +471,10 @@ export const routes: RouteConfig[] = [
   },
   {
     path: '/staff',
-    meta: { title: '人员管理', icon: <UserOutlined />, group: '组织与人员', permissions: [PERMISSIONS.STAFFMGR_VIEW] },
+    meta: {
+      title: '人员管理', icon: <UserOutlined />, group: '组织与人员',
+      positions: ADMISSION_POSITIONS, permissions: [PERMISSIONS.STAFFMGR_VIEW],
+    },
     children: [
       {
         path: '',

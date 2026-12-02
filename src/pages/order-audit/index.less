@@ -269,8 +269,7 @@
   border-radius: @radius-sm;
 
   &--abnormal {
-    background: @color-risk-mid-bg;
-    border-color: @color-warning;
+    border-color: @color-risk-high;
   }
 
   &__top {
@@ -278,13 +277,6 @@
     align-items: center;
     justify-content: space-between;
     gap: @spacing-xs;
-
-    > span {
-      .text-body-medium();
-      .ellipsis();
-    }
-
-    .ant-tag { margin-inline-end: 0; }
   }
 
   &__value {

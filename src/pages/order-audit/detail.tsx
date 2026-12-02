@@ -246,8 +246,8 @@ export default function OrderAuditDetail() {
                             <div className="oa-health-card__top">
                               <span>{record.metric_name || '健康指标'}</span>
                               {record.is_abnormal === 1
-                                ? <Tag color="warning">异常</Tag>
-                                : <Tag color="success">正常</Tag>}
+                                ? <span className='status-tag status-tag--red'>异常</span>
+                                : <span className='status-tag status-tag--green'>正常</span>}
                             </div>
                             <div className="oa-health-card__value">
                               {record.metric_value || '-'} <small>{record.unit}</small>

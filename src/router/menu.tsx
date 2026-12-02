@@ -1,9 +1,10 @@
 /**
  * 菜单构建工具
  * 将 routes 配置转换为 antd Menu items，并辅助面包屑等查找
- * 菜单按当前登录用户权限码过滤：meta.permissions 未配置表示所有登录用户可见
+ * 菜单优先按 meta.positions 匹配当前岗位；未配置岗位时按 meta.permissions 过滤
  */
 import type { MenuProps } from 'antd'
+import type { PositionCode } from '@/store/modules/user'
 import { routes, type RouteConfig, type RouteMeta } from './routes'
 
 /** 机构管理员全量权限码（后端 staffPermissions 中的 all:manage） */
@@ -29,24 +30,43 @@ export function hasAnyPermission(codes: string[] | undefined, userPermissions: s
   return codes.some((code) => userPermissions.includes(code))
 }
 
-/** 判断用户权限是否可访问某个路由 meta（规则见 hasAnyPermission） */
-export function hasAccess(meta: RouteMeta, userPermissions: string[]): boolean {
+/** 配置岗位时按 positionCode 判断；未配置岗位的历史路由仍按权限码判断。 */
+export function hasAccess(
+  meta: RouteMeta,
+  userPermissions: string[],
+  positionCode?: PositionCode,
+): boolean {
+  if (meta.positions?.length) {
+    return Boolean(positionCode && meta.positions.includes(positionCode))
+  }
   return hasAnyPermission(meta.permissions, userPermissions)
 }
 
-/** 按用户权限码过滤路由表（导航与子级均过滤；导航下无可访问子级时整组剔除） */
+/** 工作台等页面内的一级路径跳转与菜单、路由守卫使用同一访问规则。 */
+export function hasPathAccess(
+  path: string,
+  userPermissions: string[],
+  positionCode?: PositionCode,
+): boolean {
+  const route = routes.find((item) => item.path === path)
+  return route ? hasAccess(route.meta, userPermissions, positionCode) : false
+}
+
+/** 按岗位和权限过滤路由；子级继承一级导航的可见范围。 */
 export function filterRoutesByPermissions(
   list: RouteConfig[],
   userPermissions: string[],
+  positionCode?: PositionCode,
 ): RouteConfig[] {
   return list
-    .filter((route) => hasAccess(route.meta, userPermissions))
+    .filter((route) => hasAccess(route.meta, userPermissions, positionCode))
     .map((route) => {
       if (!route.children) return route
-      const children = route.children.filter((child) =>
-        // 子级未单独配置 permissions 时继承导航的可见性
-        hasAccess({ ...child.meta, permissions: child.meta.permissions }, userPermissions),
-      )
+      const children = route.children.filter((child) => hasAccess({
+        ...child.meta,
+        permissions: child.meta.permissions ?? route.meta.permissions,
+        positions: child.meta.positions ?? route.meta.positions,
+      }, userPermissions, positionCode))
       return { ...route, children }
     })
     .filter((route) => !route.children || route.children.length > 0)
@@ -54,12 +74,15 @@ export function filterRoutesByPermissions(
 
 /**
  * 构建侧边栏菜单项
- * - 按 userPermissions 过滤，仅渲染当前权限可见的导航
+ * - 优先按 positionCode 过滤四岗位导航，未配置岗位的路由按权限码过滤
  * - 按 meta.group 渲染分组标题（设计稿：健康管理 / 服务履约 / 活动与客户运营 / 组织与人员）
  * - 无 group 的导航（如工作台）直接渲染为普通菜单项
  */
-export function buildMenuItems(userPermissions: string[]): MenuItems {
-  const visibleRoutes = filterRoutesByPermissions(routes, userPermissions)
+export function buildMenuItems(
+  userPermissions: string[],
+  positionCode?: PositionCode,
+): MenuItems {
+  const visibleRoutes = filterRoutesByPermissions(routes, userPermissions, positionCode)
   const items: MenuItems = []
   let lastGroup: string | undefined
 

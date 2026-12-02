@@ -71,11 +71,34 @@ export interface StaffSearchItem {
 
 type StaffSearchResponse = StaffSearchItem | StaffSearchItem[] | null
 
-/** PUT /api/v1/staff/staffs/by-phone：按完整手机号精确查找人员。 */
+interface StaffSearchError {
+  code?: number
+  response?: {
+    status?: number
+    data?: { code?: number }
+  }
+}
+
+function isStaffNotFoundError(error: unknown) {
+  const { code, response } = (error ?? {}) as StaffSearchError
+  return code === 404 || response?.status === 404 || response?.data?.code === 404
+}
+
+/** GET /api/v1/staff/staffs/by-phone：按完整手机号精确查找人员。 */
 export async function searchStaffByPhone(phone: string) {
-  const result = await http.get<StaffSearchResponse>('/v1/staff/staffs/by-phone', { phone: phone.trim() })
-  if (!result) return []
-  return Array.isArray(result) ? result : [result]
+  try {
+    const result = await http.get<StaffSearchResponse>(
+      '/v1/staff/staffs/by-phone',
+      { phone: phone.trim() },
+      { skipErrorHandler: true },
+    )
+    if (!result) return []
+    return Array.isArray(result) ? result : [result]
+  } catch (error) {
+    // 404 是新增流程的正常分支：没有可绑定的已存在人员，继续创建新人员。
+    if (isStaffNotFoundError(error)) return []
+    throw error
+  }
 }
 
 /** POST /api/v1/staff/staffs/existed-one：把已存在人员绑定到当前机构。 */

@@ -11,6 +11,8 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     /** 主动退出等场景自行处理 401，不触发全局登出与错误提示。 */
     skipUnauthorizedHandler?: boolean
+    /** 特殊查询场景由调用方自行处理错误提示。 */
+    skipErrorHandler?: boolean
   }
 }
 
@@ -90,8 +92,9 @@ service.interceptors.response.use(
       if (!response.config.skipUnauthorizedHandler) handleUnauthorized(res.message)
       return Promise.reject(new Error(res.message || UNAUTHORIZED_MESSAGE))
     }
-    message.error(res.message || '请求失败')
-    return Promise.reject(new Error(res.message || '请求失败'))
+    const msg = res.message || '请求失败'
+    if (!response.config.skipErrorHandler) message.error(msg)
+    return Promise.reject(Object.assign(new Error(msg), { code: res.code }))
   },
   async (error: AxiosError<Result>) => {
     const status = error.response?.status
@@ -111,7 +114,7 @@ service.interceptors.response.use(
     if (status === 401) {
       // 主动退出等标记请求自行处理 401，不进入全局登出流程。
       if (!error.config?.skipUnauthorizedHandler) handleUnauthorized(backendMessage)
-    } else {
+    } else if (!error.config?.skipErrorHandler) {
       message.error(msg)
     }
     return Promise.reject(error)

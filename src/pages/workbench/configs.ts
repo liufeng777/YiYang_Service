@@ -1,7 +1,7 @@
 /**
  * 各岗位工作台模板。
  * - Admin 读取 dashboard；Doctor / HealthMgr / Caregiver 读取 workbench。
- * - 卡片与面板分别配置真实业务权限，不再混用订单审核和服务工单权限。
+ * - 卡片按角色模板完整保留，权限配置仅用于约束页面跳转。
  */
 import { POSITIONS, type PositionCode } from '@/store/modules/user'
 import { PERMISSIONS } from '@/router/routes'
@@ -71,6 +71,7 @@ const orgAdmin: WorkbenchConfig = {
       linkText: '查看活动', path: '/health-activity', permissions: [PERMISSIONS.ACTIVITY_VIEW],
     },
   ],
+  panels: [activityPanel],
   main: {
     title: '人员工作负荷', source: 'staffLoad', variant: 'plain', items: [],
     emptyText: '暂无人员工作数据', path: '/staff', linkText: '人员管理',
@@ -178,6 +179,16 @@ const healthManager: WorkbenchConfig = {
     },
     activityPanel,
   ],
+  side: {
+    type: 'stats',
+    title: '会员跟进概况',
+    permissions: [PERMISSIONS.HEALTH_VIEW],
+    items: [
+      { label: '新接入会员', value: '-', key: 'workbench.managed_members.new_received_count' },
+      { label: '待联系会员', value: '-', key: 'workbench.managed_members.uncontacted_count', danger: true },
+      { label: '高风险会员', value: '-', key: 'workbench.managed_members.high_risk_count', danger: true },
+    ],
+  },
   quickLinksTitle: '快捷入口',
   quickLinks: [
     { label: '方案初审', path: '/health-record', permissions: [PERMISSIONS.HEALTH_VIEW] },

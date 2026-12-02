@@ -1,10 +1,10 @@
 /** 工作台共享区块：所有数据卡片统一支持 overview 加载态。 */
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { Skeleton } from 'antd'
 import { ArrowRightOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { useUserStore } from '@/store/modules/user'
-import { hasAnyPermission } from '@/router/menu'
+import { hasPathAccess } from '@/router/menu'
 import type {
   BannerConfig,
   MetricItem,
@@ -15,6 +15,16 @@ import type {
 } from './types'
 
 const EMPTY_PERMISSIONS: string[] = []
+
+/** 卡片由角色模板决定，仅跳转入口继续受岗位与路由权限约束。 */
+function useCanAccessPath() {
+  const permissions = useUserStore((state) => state.userInfo?.permissions ?? EMPTY_PERMISSIONS)
+  const positionCode = useUserStore((state) => state.userInfo?.positionCode)
+  return useCallback(
+    (path: string) => hasPathAccess(path, permissions, positionCode),
+    [permissions, positionCode],
+  )
+}
 
 export function AlertBanner({ config }: { config: BannerConfig }) {
   return (
@@ -33,6 +43,7 @@ export function AlertBanner({ config }: { config: BannerConfig }) {
 }
 
 export function MetricRow({ items, loading = false }: { items: MetricItem[]; loading?: boolean }) {
+  const canAccessPath = useCanAccessPath()
   if (items.length === 0) return null
   return (
     <div className="wb-metrics" aria-busy={loading}>
@@ -47,7 +58,7 @@ export function MetricRow({ items, loading = false }: { items: MetricItem[]; loa
                 {item.value}
                 {item.suffix && <span className="wb-metric__suffix">{item.suffix}</span>}
               </div>
-              {item.linkText && item.path && (
+              {item.linkText && item.path && canAccessPath(item.path) && (
                 <Link to={item.path} className="wb-metric__link">
                   {item.linkText} <ArrowRightOutlined />
                 </Link>
@@ -61,11 +72,12 @@ export function MetricRow({ items, loading = false }: { items: MetricItem[]; loa
 }
 
 export function MainPanel({ config, loading = false }: { config: MainPanelConfig; loading?: boolean }) {
+  const canAccessPath = useCanAccessPath()
   return (
     <div className="wb-panel" aria-busy={loading}>
       <div className="wb-panel__header">
         <div className="wb-panel__title">{config.title}</div>
-        {config.path && (
+        {config.path && canAccessPath(config.path) && (
           <Link to={config.path} className="wb-panel__link">
             {config.linkText ?? '查看全部'} <ArrowRightOutlined />
           </Link>
@@ -152,12 +164,12 @@ export function TrendPanel({ config, loading = false }: { config: TrendPanelConf
   )
 }
 
-/** 快捷入口与菜单、路由共用权限码，all:manage 全量放行。 */
+/** 快捷入口与菜单、路由共用岗位和权限判断。 */
 export function QuickLinksRow({ title, links }: { title: string; links: QuickLink[] }) {
-  const permissions = useUserStore((state) => state.userInfo?.permissions ?? EMPTY_PERMISSIONS)
+  const canAccessPath = useCanAccessPath()
   const visibleLinks = useMemo(
-    () => links.filter((link) => hasAnyPermission(link.permissions, permissions)),
-    [links, permissions],
+    () => links.filter((link) => canAccessPath(link.path)),
+    [links, canAccessPath],
   )
 
   if (visibleLinks.length === 0) return null

@@ -24,12 +24,13 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 }
 
 /**
- * 角色守卫：路由 meta.permissions 未配置时所有登录用户可访问；
- * 配置后仅拥有任一指定权限码的用户可访问，否则渲染 403
+ * 角色守卫：优先按 meta.positions 校验当前岗位；
+ * 未配置岗位时按 meta.permissions 校验权限，不满足则渲染 403
  */
 export function RoleGuard({ meta, children }: { meta: RouteMeta; children: ReactNode }) {
   const permissions = useUserStore((state) => state.userInfo?.permissions ?? EMPTY_PERMISSIONS)
-  if (!hasAccess(meta, permissions)) {
+  const positionCode = useUserStore((state) => state.userInfo?.positionCode)
+  if (!hasAccess(meta, permissions, positionCode)) {
     return <Forbidden />
   }
   return <>{children}</>
