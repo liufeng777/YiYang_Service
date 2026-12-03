@@ -2,7 +2,15 @@ import { http } from '@/utils/request'
 import type { PageParams, PageResult } from '@/types/api'
 
 export const ORDER_STATUS_MAP: Record<number, string> = {
-  1: '待支付', 2: '待确认', 3: '生效中', 4: '已完成', 5: '已取消', 6: '已退款', 7: '退款中', 8: '退款待审批', 9: '审核不通过',
+  1: '待支付',
+  2: '待审核',
+  3: '生效中',
+  4: '已完成',
+  5: '已取消',
+  6: '已退款',
+  7: '退款中',
+  8: '退款待审批',
+  9: '审核不通过',
 }
 
 export interface OrderItem {
@@ -130,10 +138,19 @@ export function getOrderDetail(id: number | string) {
   return http.get<OrderDetail>(`/v1/staff/orders/${id}`)
 }
 
-export function confirmOrder(id: number | string, data: Record<string, unknown> = {}) {
+/** 订单审核结论：1-通过；2-不通过。 */
+export interface OrderConfirmReq {
+  decision: 1 | 2
+  /** 不通过原因（decision=2 时填写）。 */
+  reject_reason?: string
+}
+
+/** 订单审核：通过与不通过统一调用确认接口，用 decision 区分结论。 */
+export function confirmOrder(id: number | string, data: OrderConfirmReq) {
   return http.post<null>(`/v1/staff/orders/${id}/confirm`, data)
 }
 
-export function rejectOrder(id: number | string, data: { reason?: string; opinion?: string } = {}) {
-  return http.post<null>(`/v1/staff/orders/${id}/reject`, data)
+/** 订单关闭 / 取消（POST /orders/{id}/cancel）。 */
+export function cancelOrder(id: number | string, data: Record<string, unknown> = {}) {
+  return http.post<null>(`/v1/staff/orders/${id}/cancel`, data)
 }

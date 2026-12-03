@@ -46,7 +46,8 @@ export default function WorkOrderAudit() {
     if (!id || !order) return
     setSubmitting(true)
     try {
-      await orderApi.confirmOrder(id, { opinion: opinion.trim() || undefined })
+      // 审核通过与不通过统一调用确认接口，decision=1 表示通过
+      await orderApi.confirmOrder(id, { decision: 1 })
       message.success('审核通过，订单进入后续服务流程')
       navigate(`/work-order/${id}/audit-result`)
     } catch {
@@ -64,7 +65,10 @@ export default function WorkOrderAudit() {
     if (!id || !order) return
     setSubmitting(true)
     try {
-      await orderApi.rejectOrder(id, { opinion: opinion.trim(), reason: text })
+      await orderApi.confirmOrder(id, {
+        decision: 2,
+        reject_reason: [opinion.trim(), text].filter(Boolean).join('；'),
+      })
       message.success(text)
       navigate('/work-order')
     } catch {
@@ -164,7 +168,7 @@ export default function WorkOrderAudit() {
                     <Input.TextArea
                       rows={3}
                       value={opinion}
-                      placeholder="请输入审核意见"
+                      placeholder="请输入审核意见（不通过 / 退回时必填，将作为不通过原因提交）"
                       onChange={(event) => setOpinion(event.target.value)}
                     />
                   </div>

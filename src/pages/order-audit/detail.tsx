@@ -2,7 +2,7 @@
  * 订单审核详情：基于 OrderDetail 展示订单、服务、健康档案与联系信息。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { App, Button, Checkbox, Empty, Input, Modal, Spin } from 'antd'
+import { App, Button, Checkbox, Empty, Input, Modal, Spin, Tag } from 'antd'
 import {
   ArrowLeftOutlined,
   CheckCircleFilled,
@@ -23,6 +23,7 @@ import { orderApi } from '@/api'
 import { ORDER_STATUS_MAP, type OrderDetail, type OrderPayLog } from '@/api/modules/order'
 import { hasPathAccess } from '@/router/menu'
 import { useUserStore } from '@/store/modules/user'
+import {STATUS_TONE} from './index'
 import './index.less'
 
 const REJECT_REASONS = [
@@ -57,7 +58,9 @@ export function ReviewedOrderInfo({ order }: { order: OrderDetail }) {
   if (order.order_status === 2) return null
   return (
     <dl className="oa-side-list oa-audit__details">
-      <div><dt>审核结果</dt><dd>{order.confirm_result === 1 ? '通过' : (order.confirm_result === 2 ? '拒绝' : '未知')}</dd></div>
+      <div><dt>审核结果</dt><dd>
+        <Tag color={order.confirm_result === 1 ? 'success' : 'error'}>{order.confirm_result === 1 ? '通过' : (order.confirm_result === 2 ? '拒绝' : '未知')}</Tag>
+      </dd></div>
       {order.confirm_result === 2 && <div><dt>审核原因</dt><dd>{textOrDash(order.confirm_reason)}</dd></div>}
       <div>
         <dt>审核人</dt>
@@ -163,7 +166,7 @@ export default function OrderAuditDetail() {
       onOk: async () => {
         setSubmitting(true)
         try {
-          await orderApi.confirmOrder(id, {})
+          await orderApi.confirmOrder(id, { decision: 1 })
           message.success('审核通过，订单进入后续服务流程')
           await fetchDetail()
         } finally {
@@ -191,9 +194,10 @@ export default function OrderAuditDetail() {
     }
     setSubmitting(true)
     try {
-      await orderApi.rejectOrder(id, {
-        reason: reasons.join('；'),
-        opinion: note.trim() || undefined,
+      // 审核不通过与通过同走确认接口，decision=2 表示不通过
+      await orderApi.confirmOrder(id, {
+        decision: 2,
+        reject_reason: [...reasons, note.trim()].filter(Boolean).join('；'),
       })
       message.success('已提交审核不通过')
       closeReject()
@@ -228,7 +232,9 @@ export default function OrderAuditDetail() {
                 <div className="oa-summary__main">
                   <div className="oa-summary__title-row">
                     <h3>{textOrDash(order.service_name)}</h3>
-                    <span className={`status-tag status-tag--${view === 'pending' ? 'orange' : view === 'rejected' ? 'red' : 'teal'}`}>{VIEW_TEXT[view]}</span>
+                    <span className={`status-tag status-tag--${STATUS_TONE[order.order_status] ?? 'blue'}`}>
+                      {ORDER_STATUS_MAP[order.order_status] ?? '未知状态'}
+                    </span>
                   </div>
                   {/* <div className="oa-summary__meta">
                     <span>{ORDER_STATUS_MAP[order.order_status] ?? '审核不通过'}</span>

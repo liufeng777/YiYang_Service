@@ -5780,6 +5780,51 @@
               }
           }
       },
+      "/api/v1/staff/orders/{id}/cancel": {
+          "post": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-订单排单"
+              ],
+              "summary": "订单关闭/取消",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "订单ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "description": "取消信息",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "type": "object"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
       "/api/v1/staff/orders/{id}/confirm": {
           "post": {
               "security": [
@@ -5808,51 +5853,6 @@
                   },
                   {
                       "description": "确认信息",
-                      "name": "body",
-                      "in": "body",
-                      "required": true,
-                      "schema": {
-                          "type": "object"
-                      }
-                  }
-              ],
-              "responses": {
-                  "200": {
-                      "description": "OK",
-                      "schema": {
-                          "$ref": "#/definitions/pkg.Response"
-                      }
-                  }
-              }
-          }
-      },
-      "/api/v1/staff/orders/{id}/reject": {
-          "post": {
-              "security": [
-                  {
-                      "BearerAuth": []
-                  }
-              ],
-              "consumes": [
-                  "application/json"
-              ],
-              "produces": [
-                  "application/json"
-              ],
-              "tags": [
-                  "staff-订单排单"
-              ],
-              "summary": "订单关闭/拒绝",
-              "parameters": [
-                  {
-                      "type": "integer",
-                      "description": "订单ID",
-                      "name": "id",
-                      "in": "path",
-                      "required": true
-                  },
-                  {
-                      "description": "拒绝信息",
                       "name": "body",
                       "in": "body",
                       "required": true,

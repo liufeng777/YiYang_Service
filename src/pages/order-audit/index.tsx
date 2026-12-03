@@ -14,7 +14,7 @@ import { fetchAllOrders, getOrderStatus, splitOrdersByAudit } from './order-list
 import './index.less'
 
 /** 审核状态 → 全局状态标签配色 */
-const STATUS_TONE: Record<number, string> = {
+export const STATUS_TONE: Record<number, string> = {
   1: 'orange',
   2: 'orange',
   3: 'blue',
