@@ -3,16 +3,16 @@
  * 已对接 GET /api/v1/staff/work-orders（服务端分页，支持 wo_status / keyword / service_date 筛选）
  * 说明：顶部统计卡与服务项目筛选无对应接口，已移除
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Card, DatePicker, Input, Select, Table } from 'antd'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import OrderNumberLink from '@/components/OrderNumberLink'
 import SensitiveText from '@/components/SensitiveText'
 import { workOrderApi } from '@/api'
 import DispatchBoard from './DispatchBoard'
 import { WO_STATUS_MAP, type WorkOrderItem } from '@/api/modules/work-order';
-import { formatDateTimeRange } from '@/utils'
+import { formatDateTimeRange, readNumberQuery } from '@/utils'
 import './index.less'
 
 /** 工单状态 → 全局状态标签配色（对齐最新 WO_STATUS_MAP） */
@@ -34,13 +34,33 @@ interface Filters {
 
 export default function WorkOrderList() {
   const navigate = useNavigate()
-  const [filters, setFilters] = useState<Filters>({ keyword: '' })
-  const [applied, setApplied] = useState<Filters>({ keyword: '' })
+  const [searchParams] = useSearchParams()
+  /* 工作台「已完成工单」等入口通过 ?status=5 预置筛选 */
+  const initialStatus = readNumberQuery(searchParams, 'status')
+  const [filters, setFilters] = useState<Filters>(
+    initialStatus === undefined ? { keyword: '' } : { keyword: '', status: initialStatus },
+  )
+  const [applied, setApplied] = useState<Filters>(
+    initialStatus === undefined ? { keyword: '' } : { keyword: '', status: initialStatus },
+  )
   const [list, setList] = useState<WorkOrderItem[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const firstQuery = useRef(true)
+
+  /* URL 参数变化时（如工作台再次跳转）同步状态筛选 */
+  useEffect(() => {
+    if (firstQuery.current) {
+      firstQuery.current = false
+      return
+    }
+    const nextStatus = readNumberQuery(searchParams, 'status')
+    setFilters((prev) => ({ ...prev, status: nextStatus }))
+    setApplied((prev) => ({ ...prev, status: nextStatus }))
+    setPage(1)
+  }, [searchParams])
 
   /* 批量派单排单板 */
   const [batchOpen, setBatchOpen] = useState(false)

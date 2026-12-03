@@ -22,6 +22,17 @@ export function formatDateTimeRange(startAt?: number | null, stopAt?: number | n
   return `${start.format('YYYY-MM-DD HH:mm')} ~ ${stop.format(stopFormat)}`
 }
 
+/** 读取 URL 查询参数中的数值筛选值（工作台卡片深链初始化筛选用）。 */
+export function readNumberQuery(
+  searchParams: URLSearchParams,
+  key: string,
+): number | undefined {
+  const raw = searchParams.get(key)
+  if (raw === null || raw.trim() === '') return undefined
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : undefined
+}
+
 /** 千分位数字格式化 */
 export function formatNumber(value?: number | string, digits = 2) {
   const num = Number(value)

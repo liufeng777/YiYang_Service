@@ -5,9 +5,18 @@
  */
 import { POSITIONS, type PositionCode } from '@/store/modules/user'
 import { PERMISSIONS } from '@/router/routes'
-import type { MainPanelConfig, MetricItem, TrendPanelConfig, WorkbenchConfig } from './types'
+import type { JumpQuery, MainPanelConfig, MetricItem, TrendPanelConfig, WorkbenchConfig } from './types'
 
 const APPOINTMENT_PERMISSIONS = [PERMISSIONS.APPT_VIEW, PERMISSIONS.LEAD_VIEW]
+
+/** 预警列表「待处理」状态码（见 warningApi.WARNING_STATUS_MAP）。 */
+const WARNING_PENDING_QUERY: JumpQuery = { status: 1 }
+/** 随访列表「待回访」状态码。 */
+const FOLLOWUP_PENDING_QUERY: JumpQuery = { status: 1 }
+/** 到访预约「待办」状态码。 */
+const APPOINTMENT_PENDING_QUERY: JumpQuery = { status: 1 }
+/** 服务工单「已完成」状态码。 */
+const WORK_ORDER_DONE_QUERY: JumpQuery = { status: 5 }
 
 const activityPanel: MainPanelConfig = {
   title: '近期健康活动',
@@ -25,12 +34,6 @@ const workOrderTrend: TrendPanelConfig = {
   title: '近 10 日工单趋势',
   permissions: [PERMISSIONS.WO_VIEW],
   bars: [],
-  stats: [
-    { label: '工单总量', value: '-', key: 'dashboard.wo_summary.total', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '已完成', value: '-', key: 'dashboard.wo_summary.completed', permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '待处理', value: '-', key: 'dashboard.wo_summary.pending', danger: true, permissions: [PERMISSIONS.WO_VIEW] },
-    { label: '完成率', value: '-', key: 'dashboard.wo_summary.completion_rate', permissions: [PERMISSIONS.WO_VIEW] },
-  ],
 }
 
 function taskMetric(
@@ -39,8 +42,9 @@ function taskMetric(
   path: string,
   permissions: string[],
   danger = false,
+  query?: JumpQuery,
 ): MetricItem {
-  return { label, value: 0, key, path, permissions, danger, linkText: '进入处理', suffix: '项' }
+  return { label, value: 0, key, path, permissions, danger, linkText: '进入处理', suffix: '项', query }
 }
 
 /** 医护管理员：机构经营、活动运营和人员负荷视图。 */
@@ -60,7 +64,8 @@ const orgAdmin: WorkbenchConfig = {
     taskMetric('待处理工单', 'dashboard.wo_summary.pending', '/work-order', [PERMISSIONS.WO_VIEW], true),
     {
       label: '工单完成率', value: '-', key: 'dashboard.wo_summary.completion_rate',
-      linkText: '查看工单', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW],
+      linkText: '查看已完成', path: '/work-order', query: WORK_ORDER_DONE_QUERY,
+      permissions: [PERMISSIONS.WO_VIEW],
     },
     {
       label: '健康活动', value: 0, key: 'dashboard.act_summary.activity_count', suffix: '场',
@@ -105,7 +110,7 @@ const reviewDoctor: WorkbenchConfig = {
   metrics: [
     taskMetric('待审核订单', 'workbench.orders.count', '/order-audit', [PERMISSIONS.ORDER_VIEW], true),
     taskMetric('待复核方案', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true),
-    taskMetric('待处置预警', 'workbench.warnings.count', '/warning', [PERMISSIONS.WARN_VIEW], true),
+    taskMetric('待处置预警', 'workbench.warnings.count', '/warning', [PERMISSIONS.WARN_VIEW], true, WARNING_PENDING_QUERY),
   ],
   panels: [
     {
@@ -118,7 +123,7 @@ const reviewDoctor: WorkbenchConfig = {
     },
     {
       title: '健康预警', source: 'warnings', variant: 'dot', items: [], emptyText: '暂无待处置预警',
-      path: '/warning', linkText: '进入处理', permissions: [PERMISSIONS.WARN_VIEW],
+      path: '/warning', query: WARNING_PENDING_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.WARN_VIEW],
     },
     activityPanel,
   ],
@@ -147,10 +152,10 @@ const healthManager: WorkbenchConfig = {
   },
   metrics: [
     taskMetric('方案待初审', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true),
-    taskMetric('待随访', 'workbench.followups.count', '/followup', [PERMISSIONS.FOLLOWUP], true),
+    taskMetric('待随访', 'workbench.followups.count', '/followup', [PERMISSIONS.FOLLOWUP], true, FOLLOWUP_PENDING_QUERY),
     taskMetric('待处理工单', 'workbench.work_orders.count', '/work-order', [PERMISSIONS.WO_VIEW], true),
-    taskMetric('预约到访', 'workbench.appointments.count', '/admission', APPOINTMENT_PERMISSIONS),
-    taskMetric('待接待', 'workbench.access.count', '/admission', APPOINTMENT_PERMISSIONS),
+    taskMetric('预约到访', 'workbench.appointments.count', '/admission', APPOINTMENT_PERMISSIONS, false, APPOINTMENT_PENDING_QUERY),
+    taskMetric('待接待', 'workbench.access.count', '/admission', APPOINTMENT_PERMISSIONS, false, APPOINTMENT_PENDING_QUERY),
     {
       label: '在管会员', value: 0, key: 'workbench.managed_members.managed_total', suffix: '人',
       linkText: '查看会员', path: '/member', permissions: [PERMISSIONS.HEALTH_VIEW],
@@ -163,7 +168,7 @@ const healthManager: WorkbenchConfig = {
     },
     {
       title: '随访任务', source: 'followups', variant: 'dot', items: [], emptyText: '暂无待随访任务',
-      path: '/followup', linkText: '进入处理', permissions: [PERMISSIONS.FOLLOWUP],
+      path: '/followup', query: FOLLOWUP_PENDING_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.FOLLOWUP],
     },
     {
       title: '服务工单', source: 'workOrders', variant: 'dot', items: [], emptyText: '暂无待处理工单',
@@ -171,11 +176,11 @@ const healthManager: WorkbenchConfig = {
     },
     {
       title: '预约到访', source: 'appointments', variant: 'plain', items: [], emptyText: '暂无预约到访',
-      path: '/admission', linkText: '进入处理', permissions: APPOINTMENT_PERMISSIONS,
+      path: '/admission', query: APPOINTMENT_PENDING_QUERY, linkText: '进入处理', permissions: APPOINTMENT_PERMISSIONS,
     },
     {
       title: '到访接待', source: 'access', variant: 'plain', items: [], emptyText: '暂无待接待任务',
-      path: '/admission', linkText: '进入处理', permissions: APPOINTMENT_PERMISSIONS,
+      path: '/admission', query: APPOINTMENT_PENDING_QUERY, linkText: '进入处理', permissions: APPOINTMENT_PERMISSIONS,
     },
     activityPanel,
   ],
@@ -213,7 +218,8 @@ const caregiver: WorkbenchConfig = {
     taskMetric('待处理工单', 'workbench.work_orders.count', '/work-order', [PERMISSIONS.WO_VIEW], true),
     {
       label: '已完成工单', value: 0, key: 'workbench.work_orders.done_count', suffix: '项',
-      linkText: '查看工单', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW],
+      linkText: '查看已完成', path: '/work-order', query: WORK_ORDER_DONE_QUERY,
+      permissions: [PERMISSIONS.WO_VIEW],
     },
   ],
   panels: [

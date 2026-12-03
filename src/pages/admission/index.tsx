@@ -5,11 +5,12 @@
  * 列表/新增走预约接口，跟进操作走状态回写、到院确认与取消接口；
  * 逐条跟进记录暂无独立接口，跟进内容写入预约备注
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Card, DatePicker, Drawer, Input, Popconfirm, Select, Table, App } from 'antd'
 import Tag from '@/components/StatusTag'
 import { PlusOutlined } from '@ant-design/icons'
 import type { Dayjs } from 'dayjs'
+import { useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { appointmentApi } from '@/api'
@@ -24,7 +25,7 @@ const {
   getAppointments,
   visitAppointment,
 } = appointmentApi
-import { formatDateTime } from '@/utils'
+import { formatDateTime, readNumberQuery } from '@/utils'
 import { useUserStore } from '@/store'
 import './index.less'
 
@@ -51,14 +52,34 @@ function formatAppointmentDate(value?: number | string) {
 export default function AdmissionList() {
   const { message } = App.useApp()
   const currentOrg = useUserStore((s) => s.currentOrg)
+  const [searchParams] = useSearchParams()
+  /* 工作台「预约到访 / 待接待」入口通过 ?status=1 预置筛选 */
+  const initialStatus = readNumberQuery(searchParams, 'status')
 
   const [list, setList] = useState<AppointmentItem[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const [filters, setFilters] = useState<Filters>({ keyword: '' })
-  const [applied, setApplied] = useState<Filters>({ keyword: '' })
+  const [filters, setFilters] = useState<Filters>(
+    initialStatus === undefined ? { keyword: '' } : { keyword: '', status: initialStatus },
+  )
+  const [applied, setApplied] = useState<Filters>(
+    initialStatus === undefined ? { keyword: '' } : { keyword: '', status: initialStatus },
+  )
+  const firstQuery = useRef(true)
+
+  /* URL 参数变化时（如工作台再次跳转）同步状态筛选 */
+  useEffect(() => {
+    if (firstQuery.current) {
+      firstQuery.current = false
+      return
+    }
+    const nextStatus = readNumberQuery(searchParams, 'status')
+    setFilters((prev) => ({ ...prev, status: nextStatus }))
+    setApplied((prev) => ({ ...prev, status: nextStatus }))
+    setPage(1)
+  }, [searchParams])
 
   /* 新增意向抽屉 */
   const [createOpen, setCreateOpen] = useState(false)

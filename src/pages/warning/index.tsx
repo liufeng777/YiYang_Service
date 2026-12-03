@@ -4,9 +4,9 @@
  * 说明：预警类型（健康异常/层级变更）Tabs 与统计卡无对应接口，已移除；
  * 关键字筛选 API 未提供参数，已移除
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Card, Select, Table } from 'antd'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { warningApi } from '@/api'
@@ -15,7 +15,7 @@ import {
   WARNING_STATUS_MAP,
   type WarningItem,
 } from '@/api/modules/warning'
-import { formatDateTime } from '@/utils/index'
+import { formatDateTime, readNumberQuery } from '@/utils/index'
 import './index.less'
 
 const SEVERITY_TONE: Record<number, string> = { 1: 'green', 2: 'orange', 3: 'red' }
@@ -33,15 +33,37 @@ interface Filters {
   severity?: number
 }
 
+/** 工作台等入口可通过 URL 参数预置筛选（如 ?status=1 待处理）。 */
+function filtersFromQuery(searchParams: URLSearchParams): Filters {
+  return {
+    status: readNumberQuery(searchParams, 'status'),
+    severity: readNumberQuery(searchParams, 'severity'),
+  }
+}
+
 export default function WarningList() {
   const navigate = useNavigate()
-  const [filters, setFilters] = useState<Filters>({})
-  const [applied, setApplied] = useState<Filters>({})
+  const [searchParams] = useSearchParams()
+  const [filters, setFilters] = useState<Filters>(() => filtersFromQuery(searchParams))
+  const [applied, setApplied] = useState<Filters>(() => filtersFromQuery(searchParams))
   const [list, setList] = useState<WarningItem[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const firstQuery = useRef(true)
+
+  /* URL 参数变化时（如工作台再次跳转）同步筛选条件 */
+  useEffect(() => {
+    if (firstQuery.current) {
+      firstQuery.current = false
+      return
+    }
+    const next = filtersFromQuery(searchParams)
+    setFilters(next)
+    setApplied(next)
+    setPage(1)
+  }, [searchParams])
 
   const fetchList = useCallback(async () => {
     setLoading(true)

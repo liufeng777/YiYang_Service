@@ -64,8 +64,14 @@ export default function Workbench() {
   const title = config.greeting
     ? `${greetingWord()}，${userInfo?.nickname || overview?.staff_name || '用户'}`
     : (config.title ?? '工作台')
-  const hasPanels = Boolean(config.main || config.side)
-  const hasTaskPanels = Boolean(config.panels?.length)
+  const gridPanels = useMemo(
+    () => [
+      ...(config.panels ?? []),
+      ...(config.main ? [config.main] : []),
+    ],
+    [config.panels, config.main],
+  )
+  const side = config.side
 
   return (
     <div className="workbench-page">
@@ -73,21 +79,18 @@ export default function Workbench() {
         {/* {config.banner && <AlertBanner config={config.banner} />} */}
         <MetricRow items={config.metrics} loading={loading} />
 
-        {hasTaskPanels && (
-          <div className="workbench-page__task-panels">
-            {config.panels!.map((panel) => (
-              <MainPanel key={panel.title} config={panel} loading={loading} />
-            ))}
-          </div>
-        )}
-
-        {hasPanels && (
-          <div className={`workbench-page__panels${config.main && config.side ? '' : ' workbench-page__panels--single'}`}>
-            {config.main && <MainPanel config={config.main} loading={loading} />}
-            {config.side?.type === 'stats' && <StatsPanel config={config.side} loading={loading} />}
-            {config.side?.type === 'trend' && <TrendPanel config={config.side} loading={loading} />}
-          </div>
-        )}
+        {/* 卡片两列排布；趋势图换行独占一行，统计面板占一格 */}
+        <div className="workbench-page__grid">
+          {gridPanels.map((panel) => (
+            <MainPanel key={`${panel.source}-${panel.title}`} config={panel} loading={loading} />
+          ))}
+          {side?.type === 'stats' && <StatsPanel config={side} loading={loading} />}
+          {side?.type === 'trend' && (
+            <div className="workbench-page__grid-full">
+              <TrendPanel config={side} loading={loading} />
+            </div>
+          )}
+        </div>
 
         <QuickLinksRow title={config.quickLinksTitle} links={config.quickLinks} />
       </PageContainer>

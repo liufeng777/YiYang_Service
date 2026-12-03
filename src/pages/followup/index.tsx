@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Card, DatePicker, Select, Space, Table } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { PlusOutlined } from '@ant-design/icons'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Dayjs } from 'dayjs'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText, { maskName, maskPhone } from '@/components/SensitiveText'
@@ -15,6 +15,7 @@ import {
   type FollowupItem,
 } from '@/api/modules/followup'
 import type { MemberItem } from '@/api/modules/member'
+import { readNumberQuery } from '@/utils'
 import { followupSource, formatDateTime } from './utils'
 import './index.less'
 
@@ -35,11 +36,17 @@ interface AppliedFilters {
 
 export default function FollowupList() {
   const navigate = useNavigate()
-  const [statusFilter, setStatusFilter] = useState<number>()
+  const [searchParams] = useSearchParams()
+  /* 工作台「待随访」等入口通过 ?status=1 预置筛选 */
+  const initialStatus = readNumberQuery(searchParams, 'status')
+  const [statusFilter, setStatusFilter] = useState<number | undefined>(initialStatus)
   const [typeFilter, setTypeFilter] = useState<number>()
   const [memberFilter, setMemberFilter] = useState<MemberOption>()
   const [range, setRange] = useState<DateRange>(null)
-  const [applied, setApplied] = useState<AppliedFilters>({})
+  const [applied, setApplied] = useState<AppliedFilters>(
+    initialStatus === undefined ? {} : { status: initialStatus },
+  )
+  const firstQuery = useRef(true)
   const [members, setMembers] = useState<MemberItem[]>([])
   const [memberLoading, setMemberLoading] = useState(false)
   const memberRequestRef = useRef(0)
@@ -63,6 +70,18 @@ export default function FollowupList() {
   }, [])
 
   useEffect(() => { loadMembers() }, [loadMembers])
+
+  /* URL 参数变化时（如工作台再次跳转）同步状态筛选 */
+  useEffect(() => {
+    if (firstQuery.current) {
+      firstQuery.current = false
+      return
+    }
+    const nextStatus = readNumberQuery(searchParams, 'status')
+    setStatusFilter(nextStatus)
+    setApplied((prev) => ({ ...prev, status: nextStatus }))
+    setPage(1)
+  }, [searchParams])
 
   const fetchList = useCallback(async () => {
     setLoading(true)

@@ -18,7 +18,6 @@ import type { PageParams, PageResult } from '@/types/api'
  * 列表数据中 0/1 为待处理、2 为已处理（兼容展示）
  */
 export const WARNING_STATUS_MAP: Record<number, string> = {
-  0: '待处理',
   1: '待处理',
   2: '已处理',
   3: '已忽略',

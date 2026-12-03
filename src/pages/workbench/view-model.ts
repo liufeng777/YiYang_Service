@@ -19,10 +19,20 @@ import { formatOverviewValue, readOverviewField } from './fields'
 import type {
   ListItem,
   MainPanelConfig,
+  StatRow,
   StatsPanelConfig,
+  TrendBar,
   TrendPanelConfig,
   WorkbenchConfig,
 } from './types'
+
+/** 列表卡片最多展示条数：紧凑行高下尽量让一屏容纳更多记录。 */
+const TASK_LIST_LIMIT = 6
+const ACTIVITY_LIST_LIMIT = 8
+const STAFF_LOAD_LIMIT = 10
+/** 后端未返回趋势数据时的占位天数与柱体最小高度（含 0 值柱）。 */
+const TREND_PLACEHOLDER_DAYS = 10
+const MIN_BAR_HEIGHT = 5
 
 const SEVERITY_TEXT: Record<number, string> = { 1: '低风险', 2: '中风险', 3: '高风险' }
 const POSITION_TEXT: Record<string, string> = {
@@ -157,38 +167,96 @@ export function buildMain(
   if (!main) return undefined
   const workbench = overview?.workbench
   let items: ListItem[] = []
+  let total: number | undefined
 
   switch (main.source) {
     case 'orders':
-      items = (workbench?.orders?.items ?? []).slice(0, 5).map(orderToListItem)
+      total = workbench?.orders?.count
+      items = (workbench?.orders?.items ?? []).slice(0, TASK_LIST_LIMIT).map(orderToListItem)
       break
     case 'plans':
-      items = (workbench?.plans?.items ?? []).slice(0, 5)
+      total = workbench?.plans?.count
+      items = (workbench?.plans?.items ?? []).slice(0, TASK_LIST_LIMIT)
         .map((plan) => planToListItem(plan, workbench?.plans))
       break
     case 'warnings':
-      items = (workbench?.warnings?.items ?? []).slice(0, 5).map(warningToListItem)
+      total = workbench?.warnings?.count
+      items = (workbench?.warnings?.items ?? []).slice(0, TASK_LIST_LIMIT).map(warningToListItem)
       break
     case 'followups':
-      items = (workbench?.followups?.items ?? []).slice(0, 5).map(followupToListItem)
+      total = workbench?.followups?.count
+      items = (workbench?.followups?.items ?? []).slice(0, TASK_LIST_LIMIT).map(followupToListItem)
       break
     case 'workOrders':
-      items = (workbench?.work_orders?.items ?? []).slice(0, 5).map(workOrderToListItem)
+      total = workbench?.work_orders?.count
+      items = (workbench?.work_orders?.items ?? []).slice(0, TASK_LIST_LIMIT).map(workOrderToListItem)
       break
     case 'appointments':
     case 'access':
-      items = (workbench?.[main.source]?.items ?? []).slice(0, 5)
+      total = workbench?.[main.source]?.count
+      items = (workbench?.[main.source]?.items ?? []).slice(0, TASK_LIST_LIMIT)
         .map((item) => appointmentToListItem(item, main.source as 'appointments' | 'access'))
       break
     case 'activities':
-      items = (overview?.recent_activities ?? []).slice(0, 5).map(activityToListItem)
+      total = overview?.recent_activities?.length
+      items = (overview?.recent_activities ?? []).slice(0, ACTIVITY_LIST_LIMIT).map(activityToListItem)
       break
     case 'staffLoad':
-      items = (overview?.dashboard?.staff_load ?? []).slice(0, 8).map(staffLoadToListItem)
+      total = overview?.dashboard?.staff_load?.length
+      items = (overview?.dashboard?.staff_load ?? []).slice(0, STAFF_LOAD_LIMIT).map(staffLoadToListItem)
       break
   }
 
-  return { ...main, items, emptyText: main.emptyText ?? '暂无数据' }
+  return { ...main, items, total: total ?? items.length, emptyText: main.emptyText ?? '暂无数据' }
+}
+
+/** 读取数值型展示值（后端部分字段为带百分号的字符串）。 */
+function numericValue(value: string): number {
+  const numeric = Number(String(value).replace(/[^\d.-]/g, ''))
+  return Number.isFinite(numeric) ? numeric : 0
+}
+
+/** 为统计行补充相对最大值的可视化比例；全 0 或单位混合时比例为 0（仍渲染轨道）。 */
+function withRatio(rows: StatRow[]): StatRow[] {
+  const texts = rows.map((row) => String(row.value))
+  const percentCount = texts.filter((text) => text.includes('%')).length
+  const mixedUnit = percentCount > 0 && percentCount < texts.length
+  const numbers = texts.map(numericValue)
+  const max = Math.max(...numbers, 0)
+
+  return rows.map((row, index) => ({
+    ...row,
+    ratio: mixedUnit || max <= 0
+      ? 0
+      : Math.max((numbers[index] / max) * 100, numbers[index] > 0 ? 10 : 0),
+  }))
+}
+
+/** 趋势柱：值为 0 时保留最小底座高度，无数据时渲染占位柱，保证图表始终可见。 */
+function buildTrendBars(overview: DashboardOverview | undefined): TrendBar[] {
+  const trend = overview?.dashboard?.wo_trend
+  const values = trend?.values ?? []
+  const labels = trend?.labels ?? []
+
+  if (values.length === 0) {
+    return Array.from({ length: TREND_PLACEHOLDER_DAYS }, (_, index) => ({
+      label: labels[index] ?? `第 ${index + 1} 天`,
+      value: 0,
+      height: MIN_BAR_HEIGHT,
+      zero: true,
+      placeholder: true,
+    }))
+  }
+
+  const maxValue = Math.max(...values, 0)
+  return values.map((value, index) => ({
+    label: labels[index] ?? `第 ${index + 1} 天`,
+    value,
+    height: value > 0 && maxValue > 0
+      ? Math.max((value / maxValue) * 100, MIN_BAR_HEIGHT + 3)
+      : MIN_BAR_HEIGHT,
+    zero: !(value > 0),
+  }))
 }
 
 export function buildSide(
@@ -198,28 +266,19 @@ export function buildSide(
   if (!side) return undefined
 
   if (side.type === 'stats') {
-    const items = side.items
-      .map((item) => ({ ...item, value: String(formatOverviewValue(item.key, overview)) }))
+    const items = withRatio(
+      side.items.map((item) => ({ ...item, value: String(formatOverviewValue(item.key, overview)) })),
+    )
     return { ...side, items }
   }
 
-  const stats = side.stats
-    .map((item) => ({ ...item, value: String(formatOverviewValue(item.key, overview)) }))
-
-  const trend = overview?.dashboard?.wo_trend
-  const values = trend?.values ?? []
-  const labels = trend?.labels ?? []
-  const maxValue = Math.max(...values, 0)
-  const bars = values.map((value, index) => ({
-    label: labels[index] ?? `第 ${index + 1} 天`,
-    value,
-    height: maxValue > 0 && value > 0 ? Math.max((value / maxValue) * 100, 4) : 0,
-  }))
+  const bars = buildTrendBars(overview)
+  const labels = overview?.dashboard?.wo_trend?.labels ?? []
   const footnote = labels.length > 0
     ? `${labels[0]} 至 ${labels[labels.length - 1]} · 单位：单`
-    : side.footnote
+    : side.footnote ?? '后端未返回趋势数据，图表为占位展示'
 
-  return { ...side, stats, bars, footnote }
+  return { ...side, bars, footnote }
 }
 
 export function applyRealData(
@@ -240,14 +299,18 @@ export function applyRealData(
     ?.map((panel) => buildMain(panel, overview))
     .filter((panel): panel is MainPanelConfig => Boolean(panel))
 
-  const main = config.main ?? config.fallbackMain
+  const mainConfig = config.main ?? config.fallbackMain
+  /* 主面板若已作为任务卡片渲染，避免同一数据在工作台重复出现 */
+  const mainDuplicated = Boolean(
+    mainConfig && panels?.some((panel) => panel.source === mainConfig.source),
+  )
 
   return {
     ...config,
     banner,
     metrics,
     panels,
-    main: buildMain(main, overview),
+    main: mainDuplicated ? undefined : buildMain(mainConfig, overview),
     side: buildSide(config.side, overview),
   }
 }

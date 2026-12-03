@@ -36,6 +36,9 @@ export interface Permissioned {
   permissions?: string[]
 }
 
+/** 跳转时携带的筛选参数，键名与目标页面筛选项一致（如 status / severity）。 */
+export type JumpQuery = Record<string, string | number>
+
 export interface BannerConfig extends Permissioned {
   title: string
   count: number
@@ -52,6 +55,8 @@ export interface MetricItem extends Permissioned {
   danger?: boolean
   linkText?: string
   path?: string
+  /** 按卡片统计口径携带的筛选参数，打开目标页面时自动应用筛选。 */
+  query?: JumpQuery
   key?: OverviewFieldKey
 }
 
@@ -79,8 +84,12 @@ export interface MainPanelConfig extends Permissioned {
     | 'access'
   variant: 'dot' | 'plain'
   items: ListItem[]
+  /** 后端返回的待处理总数（用于标题角标，缺省时使用当前展示条数）。 */
+  total?: number
   emptyText?: string
   path?: string
+  /** 按面板数据口径携带的筛选参数。 */
+  query?: JumpQuery
   linkText?: string
 }
 
@@ -89,6 +98,8 @@ export interface StatRow extends Permissioned {
   value: string
   danger?: boolean
   key?: OverviewFieldKey
+  /** 可视化条占比（0-100），为 0 时仍渲染轨道与「0」数值。 */
+  ratio?: number
 }
 
 export interface StatsPanelConfig extends Permissioned {
@@ -100,14 +111,18 @@ export interface StatsPanelConfig extends Permissioned {
 export interface TrendBar {
   label: string
   value: number
+  /** 柱体百分比高度；0 值也保留最小底座高度。 */
   height: number
+  /** 值为 0：仍渲染柱体，仅使用弱化配色。 */
+  zero?: boolean
+  /** 后端未返回趋势数据时的占位柱。 */
+  placeholder?: boolean
 }
 
 export interface TrendPanelConfig extends Permissioned {
   type: 'trend'
   title: string
   bars: TrendBar[]
-  stats: StatRow[]
   footnote?: string
 }
 
