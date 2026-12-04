@@ -159,7 +159,7 @@ export default function StaffCreate() {
   }
 
   const desc = useMemo(() => {
-    if (existingStaffMatch) return '该人员已存在，资料已锁定；核对后可直接添加到当前机构'
+    if (existingStaffMatch) return '人员已存在，可快捷添加到当前机构'
     if (type === 'normal') return '填写普通用户基础信息，所属机构默认为当前登录机构'
     const stepDesc = [
       '填写基本信息、人员角色与任职关系',
@@ -317,7 +317,7 @@ export default function StaffCreate() {
                 type="info"
                 showIcon
                 message={`检测到${existingStaffMatch.name}已存在`}
-                description={`人员资料已锁定，可直接添加到${institutionName ?? '当前机构'}。修改手机号可重新查询。`}
+                description={`人员已存在，可快捷添加到当前机构'}`}
               />
             )}
             <div className="staff-form__grid">
@@ -377,7 +377,7 @@ export default function StaffCreate() {
                 </AutoComplete>
                 {existingStaffMatch ? (
                   <div className="staff-field__hint staff-field__hint--selected">
-                    资料已锁定，仅可添加到{institutionName ?? '当前机构'}；修改手机号后解锁新人员表单。
+                    人员已存在，可快捷添加到当前机构
                   </div>
                 ) : (
                   <div className="staff-field__hint">输入完整手机号后自动检查；已存在人员将自动回填并锁定资料。</div>
