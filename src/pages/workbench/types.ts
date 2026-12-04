@@ -15,6 +15,7 @@ export type OverviewFieldKey =
   | 'workbench.orders.done_count'
   | 'workbench.plans.count'
   | 'workbench.plans.done_count'
+  | 'workbench.plan_overdue.count'
   | 'workbench.warnings.count'
   | 'workbench.warnings.done_count'
   | 'workbench.access.count'
@@ -28,6 +29,7 @@ export type OverviewFieldKey =
   | 'workbench.managed_members.managed_total'
   | 'workbench.managed_members.high_risk_count'
   | 'workbench.managed_members.new_received_count'
+  | 'workbench.managed_members.plan_overdue_count'
   | 'workbench.managed_members.uncontacted_count'
 
 /** 带权限控制的配置项（权限码为空表示所有登录用户可见）。 */
@@ -77,6 +79,7 @@ export interface MainPanelConfig extends Permissioned {
   source:
     | 'orders'
     | 'plans'
+    | 'planOverdueMembers'
     | 'warnings'
     | 'activities'
     | 'staffLoad'
@@ -86,6 +89,8 @@ export interface MainPanelConfig extends Permissioned {
     | 'access'
   variant: 'dot' | 'plain'
   items: ListItem[]
+  /** 卡片性质：danger 待处理/严重（红），success 通知类统计（绿），缺省为品牌绿。 */
+  tone?: 'danger' | 'success'
   /** 后端返回的待处理总数（用于标题角标，缺省时使用当前展示条数）。 */
   total?: number
   emptyText?: string
@@ -102,12 +107,20 @@ export interface StatRow extends Permissioned {
   key?: OverviewFieldKey
   /** 可视化条占比（0-100），为 0 时仍渲染轨道与「0」数值。 */
   ratio?: number
+  /** 点击该统计项跳转的目标页面 */
+  path?: string
+  /** 跳转时携带的筛选参数 */
+  query?: JumpQuery
 }
 
 export interface StatsPanelConfig extends Permissioned {
   type: 'stats'
   title: string
   items: StatRow[]
+  /** 图表面板排布：grid 与列表卡片同网格（默认按卡片列数），full 独占整行 */
+  placement?: 'grid' | 'full'
+  /** 展示形态：list 列表 + 可视化条（默认），tile 指标瓦片（数字优先，不展示进度条） */
+  variant?: 'list' | 'tile'
 }
 
 export interface TrendBar {
@@ -126,6 +139,8 @@ export interface TrendPanelConfig extends Permissioned {
   title: string
   bars: TrendBar[]
   footnote?: string
+  /** 图表面板排布：grid 与列表卡片同网格（默认按卡片列数），full 独占整行 */
+  placement?: 'grid' | 'full'
 }
 
 export interface QuickLink {
@@ -145,7 +160,10 @@ export interface WorkbenchConfig {
   panels?: MainPanelConfig[]
   main?: MainPanelConfig
   fallbackMain?: MainPanelConfig
-  side?: StatsPanelConfig | TrendPanelConfig
+  /** 统计 / 趋势图表面板，支持多个；`placement` 决定与卡片同网格还是独占整行 */
+  side?: SidePanelConfig | SidePanelConfig[]
   quickLinksTitle: string
   quickLinks: QuickLink[]
 }
+
+export type SidePanelConfig = StatsPanelConfig | TrendPanelConfig

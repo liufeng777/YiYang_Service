@@ -1,5 +1,5 @@
 /** 主档案、生活习惯与四类病史的真实 CRUD。 */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   App, Button, Card, DatePicker, Form, Input, InputNumber,
@@ -9,7 +9,9 @@ import Tag from '@/components/StatusTag'
 import type { Dayjs } from 'dayjs'
 import { healthArchiveApi } from '@/api'
 import FormDrawer from '@/components/FormDrawer'
-import type { ArchiveEnumOptions, HealthArchiveOverview } from '@/api/modules/health-archive'
+import type {
+  ArchiveEnumOption, ArchiveEnumOptions, HealthArchiveOverview,
+} from '@/api/modules/health-archive'
 import type { ArchiveData } from './Plan/shared'
 import { toDayjs } from './Plan/shared'
 import { archiveEnumColor, archiveEnumLabel } from './archive-enums'
@@ -22,17 +24,80 @@ interface BasicProps {
   enumOptions?: ArchiveEnumOptions
 }
 
+/** 血型「0-未知」选项：后端字典未包含时由前端补足。 */
+const BLOOD_TYPE_UNKNOWN: ArchiveEnumOption = { value: 0, label: '未知' }
+
+/** 生活习惯中的下拉字段，初始值不在选项内时需要置空。 */
+const LIFESTYLE_ENUM_FIELDS = [
+  'diet_habit', 'eating_mode', 'activity_level', 'exercise_habit', 'exercise_freq',
+  'exercise_duration', 'sleep_quality', 'sleep_medication', 'smoking_status',
+  'drink_status', 'vision_status', 'hearing_status', 'oral_status', 'mental_status',
+] as const
+
+/** 数值型健康指标的范围校验：留空跳过，非数字或超出范围给出提示。 */
+function measureRules({ min, max, unit }: { min: number; max: number; unit: string }) {
+  return [
+    {
+      validator: (_: unknown, value: unknown) => {
+        if (value == null || String(value).trim() === '') return Promise.resolve()
+        const numeric = Number(value)
+        if (!Number.isFinite(numeric)) return Promise.reject(new Error(`请输入数字（${unit}）`))
+        if (numeric < min || numeric > max) {
+          return Promise.reject(new Error(`请输入 ${min} ~ ${max} 之间的数值（${unit}）`))
+        }
+        return Promise.resolve()
+      },
+    },
+  ]
+}
+
+/** 下拉初始值不在选项内时回退：指定 fallback 则用默认值，否则置空不显示。 */
+function pickEnumValue(
+  value: unknown,
+  options?: ArchiveEnumOption[],
+  fallback?: number,
+): number | undefined {
+  if (!options?.length) return fallback
+  const numeric = Number(value)
+  return options.some((option) => option.value === numeric) ? numeric : fallback
+}
+
 export function BasicPanel({ memberId, overview, loading = false, enumOptions = {} }: BasicProps) {
   const { message } = App.useApp()
   const [basicForm] = Form.useForm()
   const [lifestyleForm] = Form.useForm()
   const [saving, setSaving] = useState<'basic' | 'lifestyle' | null>(null)
 
+  const bloodTypeOptions = useMemo(() => {
+    const options = enumOptions.blood_type ?? []
+    return options.some((option) => option.value === BLOOD_TYPE_UNKNOWN.value)
+      ? options
+      : [BLOOD_TYPE_UNKNOWN, ...options]
+  }, [enumOptions.blood_type])
+
+  const maritalOptions = useMemo(() => enumOptions.marital_status ?? [], [enumOptions.marital_status])
+  /** 婚姻状况初始值不合法时回退「未婚」 */
+  const defaultMarital = useMemo(
+    () => maritalOptions.find((option) => option.label.includes('未婚'))?.value,
+    [maritalOptions],
+  )
+
   useEffect(() => {
     if (!overview) return
-    basicForm.setFieldsValue(overview.basic ?? overview.archive ?? overview.main ?? {})
-    lifestyleForm.setFieldsValue(overview.lifestyle ?? overview.life_style ?? {})
-  }, [overview, basicForm, lifestyleForm])
+    const basicRaw = (overview.basic ?? overview.archive ?? overview.main ?? {}) as Record<string, unknown>
+    basicForm.setFieldsValue({
+      ...basicRaw,
+      blood_type: pickEnumValue(basicRaw.blood_type, bloodTypeOptions),
+      marital_status: pickEnumValue(basicRaw.marital_status, maritalOptions, defaultMarital),
+    })
+
+    const lifestyleRaw = (overview.lifestyle ?? overview.life_style ?? {}) as Record<string, unknown>
+    const lifestyleValues: Record<string, unknown> = { ...lifestyleRaw }
+    LIFESTYLE_ENUM_FIELDS.forEach((field) => {
+      lifestyleValues[field] = pickEnumValue(lifestyleRaw[field], enumOptions[field])
+    })
+    lifestyleForm.setFieldsValue(lifestyleValues)
+  }, [overview, enumOptions, bloodTypeOptions, maritalOptions, defaultMarital, basicForm, lifestyleForm])
 
   const saveBasic = async () => {
     const values = await basicForm.validateFields()
@@ -66,13 +131,21 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
       >
         <Form form={basicForm} layout="vertical" className="archive-fields archive-fields--basic">
           <Form.Item name="archive_no" label="档案编号"><Input placeholder="请输入档案编号" /></Form.Item>
-          <Form.Item name="blood_type" label="血型"><Select {...selectProps} options={enumOptions.blood_type} placeholder="请选择血型" /></Form.Item>
-          <Form.Item name="height" label="身高"><Input placeholder="请输入身高" /></Form.Item>
-          <Form.Item name="weight" label="体重"><Input placeholder="请输入体重" /></Form.Item>
-          <Form.Item name="marital_status" label="婚姻状况"><Select {...selectProps} options={enumOptions.marital_status} placeholder="请选择婚姻状况" /></Form.Item>
+          <Form.Item name="blood_type" label="血型">
+            <Select {...selectProps} options={bloodTypeOptions} placeholder="请选择血型" />
+          </Form.Item>
+          <Form.Item name="height" label="身高（cm）" rules={measureRules({ min: 30, max: 250, unit: 'cm' })}>
+            <Input placeholder="请输入身高，如 165" />
+          </Form.Item>
+          <Form.Item name="weight" label="体重（kg）" rules={measureRules({ min: 2, max: 300, unit: 'kg' })}>
+            <Input placeholder="请输入体重，如 60.5" />
+          </Form.Item>
+          <Form.Item name="marital_status" label="婚姻状况">
+            <Select {...selectProps} options={maritalOptions} placeholder="请选择婚姻状况" />
+          </Form.Item>
           <Form.Item name="nation" label="民族"><Input placeholder="请输入民族" /></Form.Item>
           <Form.Item name="occupation" label="职业"><Input placeholder="请输入职业" /></Form.Item>
-          <Form.Item name="remark" label="备注" className="archive-field-wide"><Input.TextArea rows={2} placeholder="补充档案备注" /></Form.Item>
+          <Form.Item name="remark" label="备注" style={{marginBottom: 0}} className="archive-field-wide"><Input placeholder="补充档案备注" /></Form.Item>
         </Form>
       </Card>
 
@@ -87,7 +160,7 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
               <Form.Item name="staple_food" label="主食"><Input /></Form.Item>
               <Form.Item name="diet_habit" label="饮食习惯"><Select {...selectProps} options={enumOptions.diet_habit} placeholder="请选择饮食习惯" /></Form.Item>
               <Form.Item name="eating_mode" label="进食方式"><Select {...selectProps} options={enumOptions.eating_mode} placeholder="请选择进食方式" /></Form.Item>
-              <Form.Item name="diet_desc" label="饮食描述" className="archive-field-wide"><Input.TextArea rows={2} /></Form.Item>
+              <Form.Item name="diet_desc" label="饮食描述" className="archive-field-wide"><Input /></Form.Item>
             </div>
           </section>
           <section className="archive-form-section">
@@ -103,7 +176,12 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
           <section className="archive-form-section">
             <h4>睡眠情况</h4>
             <div className="archive-fields archive-fields--lifestyle">
-              <Form.Item name="sleep_hour" label="睡眠时长"><Input /></Form.Item>
+              <Form.Item
+                name="sleep_hour" label="睡眠时长（小时）"
+                rules={measureRules({ min: 0, max: 24, unit: '小时' })}
+              >
+                <Input placeholder="请输入睡眠时长，如 7.5" />
+              </Form.Item>
               <Form.Item name="sleep_quality" label="睡眠质量"><Select {...selectProps} options={enumOptions.sleep_quality} placeholder="请选择睡眠质量" /></Form.Item>
               <Form.Item name="sleep_medication" label="睡眠用药"><Select {...selectProps} options={enumOptions.sleep_medication} placeholder="请选择睡眠用药情况" /></Form.Item>
             </div>
@@ -132,7 +210,7 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
               <Form.Item name="hearing_status" label="听力状况"><Select {...selectProps} options={enumOptions.hearing_status} placeholder="请选择听力状况" /></Form.Item>
               <Form.Item name="oral_status" label="口腔状况"><Select {...selectProps} options={enumOptions.oral_status} placeholder="请选择口腔状况" /></Form.Item>
               <Form.Item name="mental_status" label="精神状况"><Select {...selectProps} options={enumOptions.mental_status} placeholder="请选择精神状况" /></Form.Item>
-              <Form.Item name="occupational_hazard" label="职业危害" className="archive-field-wide"><Input.TextArea rows={2} /></Form.Item>
+              <Form.Item name="occupational_hazard" label="职业危害" className="archive-field-wide"><Input /></Form.Item>
             </div>
           </section>
         </Form>

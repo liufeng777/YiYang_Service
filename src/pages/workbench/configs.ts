@@ -1,11 +1,13 @@
-/**
+﻿/**
  * 各岗位工作台模板。
  * - Admin 读取 dashboard；Doctor / HealthMgr / Caregiver 读取 workbench。
  * - 卡片按角色模板完整保留，权限配置仅用于约束页面跳转。
  */
 import { POSITIONS, type PositionCode } from '@/store/modules/user'
 import { PERMISSIONS } from '@/router/routes'
-import type { JumpQuery, MainPanelConfig, MetricItem, TrendPanelConfig, WorkbenchConfig } from './types'
+import type {
+  JumpQuery, MainPanelConfig, MetricItem, StatsPanelConfig, TrendPanelConfig, WorkbenchConfig,
+} from './types'
 
 const APPOINTMENT_PERMISSIONS = [PERMISSIONS.APPT_VIEW, PERMISSIONS.LEAD_VIEW]
 
@@ -17,8 +19,6 @@ const FOLLOWUP_PENDING_QUERY: JumpQuery = { status: 1 }
 const APPOINTMENT_PENDING_QUERY: JumpQuery = { status: 1 }
 /** 服务工单「已完成」状态码。 */
 const WORK_ORDER_DONE_QUERY: JumpQuery = { status: 5 }
-/** 健康档案「待审核方案」页签（方案审核在工作台之外的档案页完成）。 */
-const PLAN_REVIEW_QUERY: JumpQuery = { tab: 'review-plans' }
 
 const activityPanel: MainPanelConfig = {
   title: '近期健康活动',
@@ -26,6 +26,8 @@ const activityPanel: MainPanelConfig = {
   variant: 'plain',
   items: [],
   emptyText: '暂无近期活动',
+  /* 活动属于通知类信息，使用品牌绿 */
+  tone: 'success',
   path: '/health-activity',
   linkText: '查看活动',
   permissions: [PERMISSIONS.ACTIVITY_VIEW],
@@ -36,6 +38,41 @@ const workOrderTrend: TrendPanelConfig = {
   title: '近 10 日工单趋势',
   permissions: [PERMISSIONS.WO_VIEW],
   bars: [],
+  /* 独占整行（管理员工作台：三项统计走瀑布流，趋势图整行铺满） */
+  placement: 'full',
+}
+
+/** 管理员：活动运营概况（dashboard.act_summary）。 */
+const adminActivityStats: StatsPanelConfig = {
+  type: 'stats',
+  title: '活动运营概况',
+  placement: 'grid',
+  /* 指标瓦片：数字优先，避免不同口径的进度条产生误导 */
+  variant: 'tile',
+  permissions: [PERMISSIONS.ACTIVITY_VIEW],
+  items: [
+    { label: '健康活动', value: '-', key: 'dashboard.act_summary.activity_count', path: '/health-activity' },
+    { label: '活动名额', value: '-', key: 'dashboard.act_summary.capacity_total', path: '/health-activity' },
+    { label: '报名人数', value: '-', key: 'dashboard.act_summary.registered_total', path: '/health-activity' },
+    { label: '报名率', value: '-', key: 'dashboard.act_summary.reg_rate', path: '/health-activity' },
+  ],
+}
+
+/** 管理员：工单履约概况（dashboard.wo_summary）。 */
+const adminWorkOrderStats: StatsPanelConfig = {
+  type: 'stats',
+  title: '工单履约概况',
+  placement: 'grid',
+  variant: 'tile',
+  permissions: [PERMISSIONS.WO_VIEW],
+  items: [
+    { label: '工单总量', value: '-', key: 'dashboard.wo_summary.total', path: '/work-order' },
+    { label: '已完成', value: '-', key: 'dashboard.wo_summary.completed', path: '/work-order' },
+    { label: '待处理', value: '-', key: 'dashboard.wo_summary.pending', danger: true, path: '/work-order' },
+    { label: '完成率', value: '-', key: 'dashboard.wo_summary.completion_rate', path: '/work-order' },
+    { label: '已取消', value: '-', key: 'dashboard.wo_summary.cancelled', path: '/work-order' },
+    { label: '已中止', value: '-', key: 'dashboard.wo_summary.aborted', path: '/work-order' },
+  ],
 }
 
 function taskMetric(
@@ -80,12 +117,13 @@ const orgAdmin: WorkbenchConfig = {
   ],
   panels: [activityPanel],
   main: {
-    title: '人员工作负荷', source: 'staffLoad', variant: 'plain', items: [],
+    title: '人员工作负荷', source: 'staffLoad', variant: 'plain', items: [], tone: 'success',
     emptyText: '暂无人员工作数据', path: '/staff', linkText: '人员管理',
     permissions: [PERMISSIONS.STAFFMGR_VIEW],
   },
   fallbackMain: activityPanel,
-  side: workOrderTrend,
+  /* dashboard 三项统计走瀑布流（一行 2 个），近 10 日工单趋势单独整行铺满 */
+  side: [adminActivityStats, adminWorkOrderStats, workOrderTrend],
   quickLinksTitle: '管理快捷入口',
   quickLinks: [
     { label: '人员管理', path: '/staff', permissions: [PERMISSIONS.STAFFMGR_VIEW] },
@@ -111,20 +149,20 @@ const reviewDoctor: WorkbenchConfig = {
   },
   metrics: [
     taskMetric('待审核订单', 'workbench.orders.count', '/order-audit', [PERMISSIONS.ORDER_VIEW], true),
-    taskMetric('待复核方案', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true, PLAN_REVIEW_QUERY),
+    taskMetric('待复核方案', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true),
     taskMetric('待处置预警', 'workbench.warnings.count', '/warning', [PERMISSIONS.WARN_VIEW], true, WARNING_PENDING_QUERY),
   ],
   panels: [
     {
-      title: '订单审核', source: 'orders', variant: 'dot', items: [], emptyText: '暂无待审核订单',
+      title: '订单审核', source: 'orders', variant: 'dot', items: [], emptyText: '暂无待审核订单', tone: 'danger',
       path: '/order-audit', linkText: '进入处理', permissions: [PERMISSIONS.ORDER_VIEW],
     },
     {
-      title: '方案复核', source: 'plans', variant: 'dot', items: [], emptyText: '暂无待复核方案',
-      path: '/health-record', query: PLAN_REVIEW_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.HEALTH_VIEW],
+      title: '方案复核', source: 'plans', variant: 'dot', items: [], emptyText: '暂无待复核方案', tone: 'danger',
+      path: '/health-record', linkText: '进入处理', permissions: [PERMISSIONS.HEALTH_VIEW],
     },
     {
-      title: '健康预警', source: 'warnings', variant: 'dot', items: [], emptyText: '暂无待处置预警',
+      title: '健康预警', source: 'warnings', variant: 'dot', items: [], emptyText: '暂无待处置预警', tone: 'danger',
       path: '/warning', query: WARNING_PENDING_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.WARN_VIEW],
     },
     activityPanel,
@@ -139,21 +177,21 @@ const reviewDoctor: WorkbenchConfig = {
   ],
 }
 
-/** 健康管理师：方案初审优先，并展示随访、工单、预约、接待与在管会员。 */
+/** 健康管理师：优先完成缺失的健康方案，并展示随访、工单、预约、接待与在管会员。 */
 const healthManager: WorkbenchConfig = {
   greeting: true,
-  subtitle: '优先处理方案初审，跟进随访、服务工单与在管会员',
+  subtitle: '优先为逾期会员制定健康方案，跟进随访、服务工单与在管会员',
   banner: {
-    title: '方案待初审',
+    title: '方案待制定',
     count: 0,
-    desc: '存在待初审健康方案，请及时核对并提交医生复核',
+    desc: '存在逾期未完成健康方案制定的会员，请及时补充方案',
     actionText: '进入处理',
     path: '/health-record',
-    key: 'workbench.plans.count',
+    key: 'workbench.plan_overdue.count',
     permissions: [PERMISSIONS.HEALTH_VIEW],
   },
   metrics: [
-    taskMetric('方案待初审', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true, PLAN_REVIEW_QUERY),
+    taskMetric('方案待制定', 'workbench.plan_overdue.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true),
     taskMetric('待随访', 'workbench.followups.count', '/followup', [PERMISSIONS.FOLLOWUP], true, FOLLOWUP_PENDING_QUERY),
     taskMetric('待处理工单', 'workbench.work_orders.count', '/work-order', [PERMISSIONS.WO_VIEW], true),
     taskMetric('预约到访', 'workbench.appointments.count', '/admission', APPOINTMENT_PERMISSIONS, false, APPOINTMENT_PENDING_QUERY),
@@ -165,23 +203,24 @@ const healthManager: WorkbenchConfig = {
   ],
   panels: [
     {
-      title: '方案初审', source: 'plans', variant: 'dot', items: [], emptyText: '暂无待初审方案',
-      path: '/health-record', query: PLAN_REVIEW_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.HEALTH_VIEW],
+      title: '方案待制定', source: 'planOverdueMembers', variant: 'dot', items: [], tone: 'danger',
+      emptyText: '暂无逾期未制定方案的会员',
+      path: '/member', linkText: '查看会员', permissions: [PERMISSIONS.HEALTH_VIEW],
     },
     {
-      title: '随访任务', source: 'followups', variant: 'dot', items: [], emptyText: '暂无待随访任务',
+      title: '随访任务', source: 'followups', variant: 'dot', items: [], emptyText: '暂无待随访任务', tone: 'danger',
       path: '/followup', query: FOLLOWUP_PENDING_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.FOLLOWUP],
     },
     {
-      title: '服务工单', source: 'workOrders', variant: 'dot', items: [], emptyText: '暂无待处理工单',
+      title: '服务工单', source: 'workOrders', variant: 'dot', items: [], emptyText: '暂无待处理工单', tone: 'danger',
       path: '/work-order', linkText: '进入处理', permissions: [PERMISSIONS.WO_VIEW],
     },
     {
-      title: '预约到访', source: 'appointments', variant: 'plain', items: [], emptyText: '暂无预约到访',
+      title: '预约到访', source: 'appointments', variant: 'plain', items: [], emptyText: '暂无预约到访', tone: 'danger',
       path: '/admission', query: APPOINTMENT_PENDING_QUERY, linkText: '进入处理', permissions: APPOINTMENT_PERMISSIONS,
     },
     {
-      title: '到访接待', source: 'access', variant: 'plain', items: [], emptyText: '暂无待接待任务',
+      title: '到访接待', source: 'access', variant: 'plain', items: [], emptyText: '暂无待接待任务', tone: 'danger',
       path: '/admission', query: APPOINTMENT_PENDING_QUERY, linkText: '进入处理', permissions: APPOINTMENT_PERMISSIONS,
     },
     activityPanel,
@@ -190,15 +229,18 @@ const healthManager: WorkbenchConfig = {
     type: 'stats',
     title: '会员跟进概况',
     permissions: [PERMISSIONS.HEALTH_VIEW],
+    /* 五项统计全部渲染，点击进入健康会员列表查看明细 */
     items: [
-      { label: '新接入会员', value: '-', key: 'workbench.managed_members.new_received_count' },
-      { label: '待联系会员', value: '-', key: 'workbench.managed_members.uncontacted_count', danger: true },
-      { label: '高风险会员', value: '-', key: 'workbench.managed_members.high_risk_count', danger: true },
+      { label: '在管会员', value: '-', key: 'workbench.managed_members.managed_total', path: '/member' },
+      { label: '新接入会员', value: '-', key: 'workbench.managed_members.new_received_count', path: '/member' },
+      { label: '待联系会员', value: '-', key: 'workbench.managed_members.uncontacted_count', danger: true, path: '/member' },
+      { label: '方案逾期会员', value: '-', key: 'workbench.managed_members.plan_overdue_count', danger: true, path: '/member' },
+      { label: '高风险会员', value: '-', key: 'workbench.managed_members.high_risk_count', danger: true, path: '/health-record' },
     ],
   },
   quickLinksTitle: '快捷入口',
   quickLinks: [
-    { label: '方案初审', path: '/health-record', permissions: [PERMISSIONS.HEALTH_VIEW] },
+    { label: '健康档案', path: '/health-record', permissions: [PERMISSIONS.HEALTH_VIEW] },
     { label: '健康会员', path: '/member', permissions: [PERMISSIONS.HEALTH_VIEW] },
     { label: '服务工单', path: '/work-order', permissions: [PERMISSIONS.WO_VIEW] },
     { label: '随访管理', path: '/followup', permissions: [PERMISSIONS.FOLLOWUP] },
@@ -226,7 +268,7 @@ const caregiver: WorkbenchConfig = {
   ],
   panels: [
     {
-      title: '我的服务工单', source: 'workOrders', variant: 'dot', items: [], emptyText: '暂无待处理工单',
+      title: '我的服务工单', source: 'workOrders', variant: 'dot', items: [], emptyText: '暂无待处理工单', tone: 'danger',
       path: '/work-order', linkText: '查看工单', permissions: [PERMISSIONS.WO_VIEW],
     },
     activityPanel,

@@ -1,6 +1,17 @@
 /** 按明确字段路径读取 overview，避免不同业务计数混用。 */
-import type { DashboardOverview } from '@/api/modules/workbench'
+import type { DashboardOverview, WorkbenchOverduePlanMember } from '@/api/modules/workbench'
 import type { OverviewFieldKey } from './types'
+
+/** 方案待制定（逾期未制定方案会员）分组：优先读取 plan_overdue，兼容旧字段与三种结构。 */
+export function overduePlanMemberGroup(overview?: DashboardOverview): {
+  count: number
+  items: WorkbenchOverduePlanMember[]
+} {
+  const raw = overview?.workbench?.plan_overdue ?? overview?.workbench?.plan_overdue_members
+  if (Array.isArray(raw)) return { count: raw.length, items: raw }
+  const items = raw?.items ?? raw?.list ?? []
+  return { count: raw?.count ?? items.length, items }
+}
 
 const OVERVIEW_READERS: Record<
   OverviewFieldKey,
@@ -20,6 +31,7 @@ const OVERVIEW_READERS: Record<
   'workbench.orders.done_count': (o) => o.workbench?.orders?.done_count ?? 0,
   'workbench.plans.count': (o) => o.workbench?.plans?.count ?? 0,
   'workbench.plans.done_count': (o) => o.workbench?.plans?.done_count ?? 0,
+  'workbench.plan_overdue.count': (o) => overduePlanMemberGroup(o).count,
   'workbench.warnings.count': (o) => o.workbench?.warnings?.count ?? 0,
   'workbench.warnings.done_count': (o) => o.workbench?.warnings?.done_count ?? 0,
   'workbench.access.count': (o) => o.workbench?.access?.count ?? 0,
@@ -33,6 +45,7 @@ const OVERVIEW_READERS: Record<
   'workbench.managed_members.managed_total': (o) => o.workbench?.managed_members?.managed_total ?? 0,
   'workbench.managed_members.high_risk_count': (o) => o.workbench?.managed_members?.high_risk_count ?? 0,
   'workbench.managed_members.new_received_count': (o) => o.workbench?.managed_members?.new_received_count ?? 0,
+  'workbench.managed_members.plan_overdue_count': (o) => o.workbench?.managed_members?.plan_overdue_count ?? 0,
   'workbench.managed_members.uncontacted_count': (o) => o.workbench?.managed_members?.uncontacted_count ?? 0,
 }
 

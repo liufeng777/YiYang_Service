@@ -4,9 +4,9 @@
  * 随访 / 操作记录按时间倒序紧凑渲染：操作人、角色与时间一行要点，内容最多两行并悬停看全文。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeftOutlined } from '@ant-design/icons'
-import { Button, Card, Descriptions, Empty, Space, Spin } from 'antd'
-import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeftOutlined, FileTextOutlined, ProfileOutlined } from '@ant-design/icons'
+import { Button, Card, Descriptions, Empty, Space, Spin, Tabs } from 'antd'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import Tag from '@/components/StatusTag'
@@ -15,6 +15,7 @@ import {
   HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP,
   type HealthAccessFollowupRecord, type HealthAccessItem,
 } from '@/api/modules/health-access'
+import HealthPlansPanel from '@/pages/health-archive/Plan/plans-panel'
 import { formatDateTime } from '@/utils'
 import AccessActions from './access-actions'
 import './index.less'
@@ -55,9 +56,17 @@ function followupTime(record: HealthAccessFollowupRecord) {
 export default function HealthAccessDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [detail, setDetail] = useState<HealthAccessItem>()
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
+  /* 接入详情 / 健康方案：支持 ?tab=plans 深链直达方案页签（工作台方案待制定入口使用） */
+  const activeTab: 'access' | 'plans' = searchParams.get('tab') === 'plans' ? 'plans' : 'access'
+  const onTabChange = (key: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', key)
+    setSearchParams(next, { replace: true })
+  }
 
   useEffect(() => {
     let active = true
@@ -104,8 +113,18 @@ export default function HealthAccessDetail() {
     >
       <Spin spinning={loading} tip="正在加载详情">
         {detail ? (
-          <>
-            <AccessActions detail={detail} onSuccess={() => setReloadKey((value) => value + 1)} />
+          <Tabs
+            className="mb-detail-tabs"
+            type="card"
+            activeKey={activeTab}
+            onChange={onTabChange}
+            items={[
+              {
+                key: 'access',
+                label: (<span><ProfileOutlined /> 接入详情</span>),
+                children: (
+                  <>
+                    <AccessActions detail={detail} onSuccess={() => setReloadKey((value) => value + 1)} />
 
             <Card variant="borderless" className="mb-card" title="基本信息">
               <Descriptions size='small' bordered column={{ xs: 1, md: 2, xl: 3 }}>
@@ -193,7 +212,32 @@ export default function HealthAccessDetail() {
                 ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无操作记录" />}
               </Card>
             </div>
-          </>
+                  </>
+                ),
+              },
+              {
+                key: 'plans',
+                label: (<span><FileTextOutlined /> 健康方案</span>),
+                children: detail.status === 5 && detail.member_id ? (
+                  <div className="mb-plan-tab">
+                    <div className="mb-plan-tab__actions">
+                      <Button
+                        size="small"
+                        onClick={() => navigate(`/health-record/${detail.member_id}?tab=plans`)}
+                      >
+                        查看健康档案的方案记录
+                      </Button>
+                    </div>
+                    <HealthPlansPanel memberId={String(detail.member_id)} />
+                  </div>
+                ) : (
+                  <Card variant="borderless" className="mb-card">
+                    <Empty description="完成接入后可在本页面创建与管理健康方案" />
+                  </Card>
+                ),
+              },
+            ]}
+          />
         ) : !loading && (
           <Card variant="borderless" className="mb-card">
             <Empty description={id ? '详情加载失败，请稍后重试' : '缺少接入记录 ID'}>

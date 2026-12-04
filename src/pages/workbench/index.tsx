@@ -1,8 +1,9 @@
 /**
  * 工作台：仅请求 overview，按岗位模板和角色数据结构渲染。
- * 所有指标、任务、活动、人员负荷和趋势卡片共享 overview 加载状态。
+ * 数量统一由各卡片标题角标展示（不再单独渲染指标卡），所有卡片共享 overview 加载状态。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import PageContainer from '@/components/PageContainer'
 import { useUserStore } from '@/store/modules/user'
 import { workbenchApi } from '@/api'
@@ -10,7 +11,6 @@ import type { DashboardOverview } from '@/api/modules/workbench'
 import { workbenchConfigs, defaultWorkbenchConfig } from './configs'
 import { applyRealData } from './view-model'
 import {
-  MetricRow,
   MainPanel,
   StatsPanel,
   TrendPanel,
@@ -71,26 +71,42 @@ export default function Workbench() {
     ],
     [config.panels, config.main],
   )
-  const side = config.side
+  /* 图表面板：placement=grid 与列表卡片同网格排布，其余独占整行 */
+  const sideItems = useMemo(
+    () => (Array.isArray(config.side) ? config.side : config.side ? [config.side] : []),
+    [config.side],
+  )
+  const gridSideItems = sideItems.filter((item) => item.placement === 'grid')
+  const fullSideItems = sideItems.filter((item) => item.placement !== 'grid')
+  /* 面板较多时（如健管师 6 个）一行 3 个；其余按一行 2 个排布 */
+  const gridColumns = gridPanels.length + gridSideItems.length >= 6 ? 3 : 2
+  const gridStyle = { '--wb-grid-columns': gridColumns } as CSSProperties
 
   return (
     <div className="workbench-page">
       <PageContainer title={title} description={config.subtitle}>
         {/* {config.banner && <AlertBanner config={config.banner} />} */}
-        <MetricRow items={config.metrics} loading={loading} />
-
-        {/* 卡片两列排布；趋势图换行独占一行，统计面板占一格 */}
-        <div className="workbench-page__grid">
+        {/* 指标卡已移除：数量统一由下方各卡片的标题角标展示，避免同一口径重复渲染 */}
+        <div className="workbench-page__grid" style={gridStyle}>
           {gridPanels.map((panel) => (
             <MainPanel key={`${panel.source}-${panel.title}`} config={panel} loading={loading} />
           ))}
-          {side?.type === 'stats' && <StatsPanel config={side} loading={loading} />}
-          {side?.type === 'trend' && (
-            <div className="workbench-page__grid-full">
-              <TrendPanel config={side} loading={loading} />
-            </div>
-          )}
+          {gridSideItems.map((item) => (
+            <Fragment key={`${item.type}-${item.title}`}>
+              {item.type === 'stats'
+                ? <StatsPanel config={item} loading={loading} />
+                : <TrendPanel config={item} loading={loading} />}
+            </Fragment>
+          ))}
         </div>
+
+        {fullSideItems.map((item) => (
+          <div className="workbench-page__side" key={`${item.type}-${item.title}`}>
+            {item.type === 'stats'
+              ? <StatsPanel config={item} loading={loading} inline />
+              : <TrendPanel config={item} loading={loading} />}
+          </div>
+        ))}
 
         <QuickLinksRow title={config.quickLinksTitle} links={config.quickLinks} />
       </PageContainer>

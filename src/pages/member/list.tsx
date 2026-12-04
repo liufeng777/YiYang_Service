@@ -1,25 +1,30 @@
 /**
  * 健康会员列表
  * 查询健康服务接入记录，详情与处理操作统一在独立详情页完成。
+ * 支持 ?member_id=&tab=plans 深链：自动定位该会员的接入记录并跳到详情对应页签。
  */
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Button, Card, Input, Select, Table } from 'antd'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { App, Button, Card, Input, Select, Table } from 'antd'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { healthAccessApi } from '@/api'
 import {
   HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, type HealthAccessItem,
 } from '@/api/modules/health-access'
-import { formatDateTime } from '@/utils'
+import { formatDateTime, readNumberQuery } from '@/utils'
 import './index.less'
 
 interface Filters { key: string; status?: number; source_type?: number; days?: number }
 
 const EMPTY_FILTERS: Filters = { key: '' }
+/** 深链定位会员时一次拉取的接入记录条数上限（列表接口不支持按 member_id 过滤）。 */
+const DEEPLINK_PAGE_SIZE = 200
 
 export default function MemberList() {
+  const { message } = App.useApp()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS)
   const [list, setList] = useState<HealthAccessItem[]>([])
@@ -27,6 +32,37 @@ export default function MemberList() {
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+
+  /* 工作台「方案待制定」等入口以 member_id 深链进来，定位到对应接入记录后跳转详情 */
+  const targetMemberId = readNumberQuery(searchParams, 'member_id')
+  const targetTab = searchParams.get('tab')
+
+  useEffect(() => {
+    if (targetMemberId == null) return
+    let active = true
+    healthAccessApi.getHealthAccesses({ page: 1, page_size: DEEPLINK_PAGE_SIZE })
+      .then((res) => {
+        if (!active) return
+        /* 同一会员可能存在多条历史接入记录，取最新一条 */
+        const hit = (res.list ?? [])
+          .filter((row) => Number(row.member_id) === targetMemberId)
+          .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))[0]
+        if (hit) {
+          navigate(`/member/${hit.id}${targetTab ? `?tab=${targetTab}` : ''}`, { replace: true })
+        } else {
+          /* 未找到接入记录时清掉参数，回到普通列表并提示 */
+          message.warning('未找到该会员的健康接入记录')
+          const next = new URLSearchParams(searchParams)
+          next.delete('member_id')
+          next.delete('tab')
+          setSearchParams(next, { replace: true })
+        }
+      })
+      .catch(() => {
+        /* 拦截器统一提示 */
+      })
+    return () => { active = false }
+  }, [targetMemberId, targetTab, navigate, searchParams, setSearchParams])
 
   const load = useCallback(async () => {
     setLoading(true)

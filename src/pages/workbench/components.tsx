@@ -55,6 +55,10 @@ export function AlertBanner({ config }: { config: BannerConfig }) {
   )
 }
 
+/**
+ * 指标卡行（大数字统计）。
+ * 工作台已改为直接展示各卡片标题角标，不再渲染指标卡；保留组件以供需展示总量时复用。
+ */
 export function MetricRow({ items, loading = false }: { items: MetricItem[]; loading?: boolean }) {
   const canAccessPath = useCanAccessPath()
   if (items.length === 0) return null
@@ -95,9 +99,11 @@ export function MainPanel({ config, loading = false }: { config: MainPanelConfig
   /* 近期活动与人员负荷信息较长，行内边距略收紧 */
   const dense = config.source === 'activities' || config.source === 'staffLoad'
   const total = config.total ?? config.items.length
+  /* 卡片性质决定标题竖条与数量角标配色：待处理 / 严重为红，通知类统计为绿 */
+  const toneClass = config.tone ? ` wb-panel--${config.tone}` : ''
 
   return (
-    <div className={`wb-panel${dense ? ' wb-panel--dense' : ''}`} aria-busy={loading}>
+    <div className={`wb-panel${dense ? ' wb-panel--dense' : ''}${toneClass}`} aria-busy={loading}>
       <div className="wb-panel__header">
         <div className="wb-panel__title">
           <span className="wb-panel__title-text">{config.title}</span>
@@ -170,7 +176,41 @@ export function MainPanel({ config, loading = false }: { config: MainPanelConfig
   )
 }
 
-export function StatsPanel({ config, loading = false }: { config: StatsPanelConfig; loading?: boolean }) {
+export function StatsPanel({
+  config,
+  loading = false,
+  inline = false,
+}: {
+  config: StatsPanelConfig
+  loading?: boolean
+  /** 横向平铺（跨整行时使用），每项独立成块 */
+  inline?: boolean
+}) {
+  const canAccessPath = useCanAccessPath()
+
+  const renderBody = (item: StatsPanelConfig['items'][number]) => (
+    <>
+      <div className="wb-stats__head">
+        <span className="wb-stats__label">{item.label}</span>
+        <span className={`wb-stats__value${item.danger ? ' wb-stats__value--danger' : ''}`}>
+          {item.value}
+        </span>
+      </div>
+      <div className="wb-stats__track" role="presentation">
+        <span
+          className={`wb-stats__fill${item.danger ? ' wb-stats__fill--danger' : ''}`}
+          style={{ width: `${item.ratio ?? 0}%` }}
+        />
+      </div>
+    </>
+  )
+
+  const wrapperClass = [
+    'wb-stats',
+    inline ? 'wb-stats--inline' : '',
+    config.variant === 'tile' ? 'wb-stats--tile' : '',
+  ].filter(Boolean).join(' ')
+
   return (
     <div className="wb-panel" aria-busy={loading}>
       <div className="wb-panel__header">
@@ -179,22 +219,19 @@ export function StatsPanel({ config, loading = false }: { config: StatsPanelConf
         </div>
       </div>
       {loading ? <Skeleton active title={false} paragraph={{ rows: 4 }} /> : (
-        <div className="wb-stats">
+        <div className={wrapperClass}>
           {config.items.map((item) => (
-            <div key={item.label} className="wb-stats__row">
-              <div className="wb-stats__head">
-                <span className="wb-stats__label">{item.label}</span>
-                <span className={`wb-stats__value${item.danger ? ' wb-stats__value--danger' : ''}`}>
-                  {item.value}
-                </span>
-              </div>
-              <div className="wb-stats__track" role="presentation">
-                <span
-                  className={`wb-stats__fill${item.danger ? ' wb-stats__fill--danger' : ''}`}
-                  style={{ width: `${item.ratio ?? 0}%` }}
-                />
-              </div>
-            </div>
+            item.path && canAccessPath(item.path) ? (
+              <Link
+                key={item.label}
+                to={buildJumpPath(item.path, item.query)}
+                className="wb-stats__row wb-stats__row--link"
+              >
+                {renderBody(item)}
+              </Link>
+            ) : (
+              <div key={item.label} className="wb-stats__row">{renderBody(item)}</div>
+            )
           ))}
         </div>
       )}

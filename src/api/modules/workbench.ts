@@ -62,7 +62,7 @@ export interface WorkbenchOrderItem {
   expect_staff?: number
 }
 
-/** 方案初审 / 复核任务。 */
+/** 方案任务（待初审 / 待复核方案，医生复核使用）。 */
 export interface WorkbenchPlanItem {
   id?: number
   plan_id?: number
@@ -131,10 +131,34 @@ export interface WorkbenchPlanGroup extends WorkbenchTaskGroup<WorkbenchPlanItem
   audit_status: 1 | 2
 }
 
+/** 逾期未制定方案的会员（健管师「方案待制定」待办，对应 workbench.plan_overdue）。 */
+export interface WorkbenchOverduePlanMember {
+  member_id?: number
+  member_name?: string
+  /** 性别文案（后端已转「男 / 女」） */
+  gender?: string
+  /** 接入状态码及文案 */
+  access_status?: number
+  access_status_name?: string
+  /** 接入时间（后端已格式化的字符串） */
+  access_time?: string
+  /** 最近一次方案结束时间；空字符串表示从未制定过方案 */
+  last_plan_end_time?: string
+}
+
+/** 分组结构兼容：后端可能直接返回数组、{ count, items } 或分页式 { count, list }。 */
+export interface WorkbenchOverduePlanGroup {
+  count?: number
+  items?: WorkbenchOverduePlanMember[]
+  list?: WorkbenchOverduePlanMember[]
+}
+
 export interface WorkbenchManagedMembers {
   high_risk_count: number
   managed_total: number
   new_received_count: number
+  /** 方案逾期（未制定）会员数 */
+  plan_overdue_count?: number
   uncontacted_count: number
 }
 
@@ -149,6 +173,10 @@ export interface DashboardOverview {
   workbench?: {
     orders?: WorkbenchTaskGroup<WorkbenchOrderItem>
     plans?: WorkbenchPlanGroup
+    /** 逾期未制定方案的会员名单（当前后端字段名为 plan_overdue） */
+    plan_overdue?: WorkbenchOverduePlanGroup | WorkbenchOverduePlanMember[]
+    /** 兼容旧字段名 */
+    plan_overdue_members?: WorkbenchOverduePlanGroup | WorkbenchOverduePlanMember[]
     warnings?: WorkbenchTaskGroup<DashboardWarningItem>
     access?: WorkbenchTaskGroup<WorkbenchAppointmentItem>
     appointments?: WorkbenchTaskGroup<WorkbenchAppointmentItem>

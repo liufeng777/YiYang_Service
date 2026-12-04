@@ -93,6 +93,35 @@
   .text-auxiliary();
 }
 
+/* ===== 详情页页签：卡片式高对比，突出当前模块 ===== */
+/* 与 antd 卡片式 Tabs 叠加一层类名，避免样式被 CSS-in-JS 默认值覆盖 */
+.mb-detail-tabs.ant-tabs-card {
+  > .ant-tabs-nav {
+    margin-bottom: @spacing-md;
+
+    &::before {
+      border-bottom-color: @color-border;
+    }
+
+    .ant-tabs-tab {
+      padding: @spacing-xs @spacing-lg;
+      border-color: @color-border;
+
+      .anticon {
+        margin-right: @spacing-2xs;
+      }
+
+      &:hover {
+        color: @color-primary-dark;
+      }
+    }
+
+    .ant-tabs-tab.ant-tabs-tab-active {
+      border-color: @color-primary;
+    }
+  }
+}
+
 .mb-text--ok {
   color: @color-risk-low;
 }
@@ -228,5 +257,14 @@
   &__icon {
     color: @color-primary;
     margin-right: @spacing-2xs;
+  }
+}
+
+/* ===== 健康方案页签：档案记录跳转 ===== */
+.mb-plan-tab {
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: @spacing-sm;
   }
 }

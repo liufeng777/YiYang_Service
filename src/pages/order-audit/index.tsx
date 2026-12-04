@@ -171,6 +171,7 @@ export default function OrderAuditList() {
 
         <Card variant="borderless" className="list-card table-fill">
           <Tabs
+            type="card"
             activeKey={activeTab}
             onChange={(key) => {
               setActiveTab(key as AuditTab)

@@ -76,15 +76,29 @@
   flex-direction: column;
   gap: @spacing-lg;
   padding-right: @spacing-2xs;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  /* 主档案与生活习惯各占一半高度，各自在卡片内滚动，页面本身不再滚动 */
+  overflow: hidden;
 }
 
+/* 表单卡片：header（含保存按钮）固定，表体内部滚动 */
 .archive-form-card {
-  flex-shrink: 0;
+  display: flex;
+  flex: 1 1 0;
+  /* 兜底高度：父容器高度异常时也不被压扁 */
+  min-height: 280px;
+  flex-direction: column;
 
   > .ant-card-head {
+    flex-shrink: 0;
     border-bottom-color: @color-border;
+  }
+
+  > .ant-card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-right: @spacing-sm;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
@@ -234,6 +248,11 @@
 
 .archive-full-width {
   width: 100%;
+}
+
+/* 健康方案只读提示（健康档案内仅查看方案与管理记录） */
+.archive-plan-readonly-alert {
+  margin-bottom: @spacing-sm;
 }
 
 .archive-json {

@@ -4,18 +4,24 @@
  */
 
 .workbench-page {
-  /* 卡片网格：一排放两张；趋势图等跨整行 */
+  /* 瀑布流卡片布局：列数由面板数量决定（内联 --wb-grid-columns），卡片按内容高度自然排列 */
   &__grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: @spacing-md;
     margin-top: @spacing-md;
-    align-items: start;
-    min-width: 0;
+    column-count: var(--wb-grid-columns, 2);
+    column-gap: @spacing-md;
+
+    > * {
+      display: inline-block;
+      width: 100%;
+      margin: 0 0 @spacing-md;
+      vertical-align: top;
+      /* 避免卡片被拆到两列 */
+      break-inside: avoid;
+    }
   }
 
-  &__grid-full {
-    grid-column: 1 / -1;
+  /* 趋势图 / 统计概览：瀑布流之外独占整行 */
+  &__side {
     min-width: 0;
   }
 }
@@ -191,15 +197,18 @@
 
   &__badge {
     flex: 0 0 auto;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 @spacing-2xs;
+    min-width: 26px;
+    height: 24px;
+    padding: 0 @spacing-xs;
     border-radius: @radius-full;
-    background: fade(@color-primary, 10%);
-    color: @color-primary-dark;
-    font-size: @font-size-auxiliary;
-    line-height: 20px;
+    background: linear-gradient(135deg, @color-primary, @color-login-cta);
+    color: @color-bg-card;
+    font-size: @font-size-label;
+    line-height: 24px;
+    font-weight: @font-weight-label;
+    font-variant-numeric: tabular-nums;
     text-align: center;
+    box-shadow: 0 2px 6px fade(@color-primary-dark, 18%);
   }
 
   &__link {
@@ -213,6 +222,30 @@
 
     &:hover {
       gap: @spacing-xs;
+    }
+  }
+
+  /* 待处理 / 严重：标题竖条与数量角标统一为警示色 */
+  &--danger {
+    .wb-panel__title-text::before {
+      background: linear-gradient(180deg, @color-danger, @color-warning);
+    }
+
+    .wb-panel__badge {
+      background: linear-gradient(135deg, @color-danger, @color-warning);
+      box-shadow: 0 2px 6px fade(@color-danger, 22%);
+    }
+  }
+
+  /* 通知类统计：品牌绿（与默认一致，显式声明便于模板阅读） */
+  &--success {
+    .wb-panel__title-text::before {
+      background: linear-gradient(180deg, @color-primary, @color-login-cta);
+    }
+
+    .wb-panel__badge {
+      background: linear-gradient(135deg, @color-primary, @color-login-cta);
+      box-shadow: 0 2px 6px fade(@color-primary-dark, 18%);
     }
   }
 }
@@ -357,6 +390,19 @@
     }
   }
 
+  /* 可点击的统计项（跳转对应列表页） */
+  &__row--link {
+    display: block;
+    color: inherit;
+    border-radius: @radius-xs;
+    transition: background 0.15s ease;
+
+    &:hover {
+      color: inherit;
+      background: fade(@color-primary, 6%);
+    }
+  }
+
   &__head {
     display: flex;
     align-items: baseline;
@@ -399,6 +445,68 @@
 
     &--danger {
       background: linear-gradient(90deg, fade(@color-danger, 55%), @color-danger);
+    }
+  }
+
+  /* 横向平铺：跨整行的统计概览按块展示 */
+  &--inline {
+    display: grid;
+    /* 自适应列数：5 项在宽屏一行铺开，窄屏自动换行 */
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: @spacing-md;
+
+    .wb-stats__row {
+      padding: @spacing-sm @spacing-md;
+      border-bottom: none;
+      border-radius: @radius-sm;
+      background: @color-bg-active;
+    }
+
+    /* 平铺块 hover 用品牌浅底，提示可点击 */
+    .wb-stats__row--link:hover {
+      background: fade(@color-primary, 12%);
+    }
+  }
+
+  /* 指标瓦片：数字优先，不展示进度条（管理员活动 / 工单概况） */
+  &--tile {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: @spacing-sm;
+
+    .wb-stats__row {
+      padding: @spacing-sm @spacing-md;
+      border-bottom: none;
+      border-radius: @radius-sm;
+      background: linear-gradient(150deg, fade(@color-primary, 6%), @color-bg-active 70%);
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .wb-stats__row--link:hover {
+      background: linear-gradient(150deg, fade(@color-primary, 14%), @color-bg-active 75%);
+      box-shadow: 0 4px 12px fade(@color-primary-dark, 10%);
+    }
+
+    /* 数字在上、标签在下，突出数值 */
+    .wb-stats__head {
+      flex-direction: column-reverse;
+      align-items: flex-start;
+      gap: @spacing-2xs;
+    }
+
+    .wb-stats__value {
+      font-size: @font-size-title-module;
+      line-height: @line-height-title-module;
+    }
+
+    .wb-stats__label {
+      font-size: @font-size-auxiliary;
+      line-height: @line-height-auxiliary;
+    }
+
+    /* 瓦片不展示可视化条（活动 / 工单口径不可比） */
+    .wb-stats__track {
+      display: none;
     }
   }
 }
@@ -448,7 +556,8 @@
   &__bar {
     display: block;
     width: 100%;
-    max-width: 36px;
+    /* 整行展示时柱体略加宽，避免 10 根柱子在宽卡片里过于纤细 */
+    max-width: 48px;
     border-radius: @radius-xs @radius-xs 0 0;
     background: linear-gradient(180deg, fade(@color-primary, 70%), fade(@color-primary, 32%));
     transition: height 0.4s ease, filter 0.2s ease;
@@ -549,6 +658,10 @@
 
 /* ===== 窄屏适配 ===== */
 @media (max-width: 1200px) {
+  .workbench-page__grid {
+    column-count: 2;
+  }
+
   .wb-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -556,10 +669,14 @@
 
 @media (max-width: 720px) {
   .workbench-page__grid {
-    grid-template-columns: minmax(0, 1fr);
+    column-count: 1;
   }
 
   .wb-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-stats--inline {
     grid-template-columns: minmax(0, 1fr);
   }
 }

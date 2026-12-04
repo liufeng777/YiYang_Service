@@ -6,6 +6,7 @@ import {
 } from 'antd'
 import Tag from '@/components/StatusTag'
 import { PlusOutlined, RobotOutlined } from '@ant-design/icons'
+import { useNavigate } from 'react-router-dom'
 import { planApi } from '@/api'
 import { POSITIONS, useUserStore } from '@/store/modules/user'
 import SensitiveText from '@/components/SensitiveText'
@@ -24,8 +25,21 @@ import PlanCheckins from './plan-checkins'
 
 const PAGE_SIZE = 10
 
-export default function HealthPlansPanel({ memberId }: { memberId: string }) {
+/**
+ * 健康方案面板。
+ * - mode="manage"：健康会员详情页使用，可新建 / AI 草稿 / 编辑 / 审核 / 打卡 / 中止。
+ * - mode="records"：健康档案详情页使用，仅查看方案与管理记录（方案在健康会员模块生成）。
+ */
+export default function HealthPlansPanel({
+  memberId,
+  mode = 'manage',
+}: {
+  memberId: string
+  mode?: 'manage' | 'records'
+}) {
   const { message } = App.useApp()
+  const navigate = useNavigate()
+  const readOnly = mode === 'records'
   const positionCode = useUserStore((state) => state.userInfo?.positionCode)
   /* 两轮审核由同一个审核接口完成，后端按登录人角色推进：健管师提交初审、医生确认定稿。 */
   const canSubmitInitial = positionCode === POSITIONS.HEALTH_MANAGER || positionCode === POSITIONS.ADMIN
@@ -123,8 +137,17 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
   return (
     <>
       <Card
-        className="archive-panel-card" title="健康方案"
-        extra={(
+        className="archive-panel-card" title={readOnly ? '健康方案记录' : '健康方案'}
+        extra={readOnly ? (
+          <Space>
+            <Alert
+              style={{padding: '5px 12px'}}
+              type="info" showIcon
+              message="健康档案内仅查看方案列表；方案的制定、审核与打卡请在「健康会员」模块完成。"
+            />
+            <Button onClick={() => navigate('/member')}>前往健康会员维护</Button>
+          </Space>
+        ) : (
           <Space wrap>
             <Button icon={<RobotOutlined />} onClick={() => setAiOpen(true)}>AI 生成草稿</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建健康方案</Button>
@@ -143,7 +166,7 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
         <div className="archive-table-scroll">
           <Table<HealthPlan>
             rowKey={(row) => String(row.id)} size="small" loading={loading}
-            dataSource={list} scroll={{ x: 1400, y: '100%' }}
+            dataSource={list}
             columns={[
               {
                 title: '方案',
@@ -171,12 +194,15 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
                 ),
               },
               { title: '创建时间', dataIndex: 'created_at', width: 160, render: formatTimestamp },
-              {
-                title: '操作', key: 'action', width: 250, fixed: 'right',
-                render: (_, row) => (
+              /* 只读模式（健康档案）只展示列表，不提供操作栏 */
+              ...(readOnly ? [] : [{
+                title: '操作', key: 'action', width: 250, fixed: 'right' as const,
+                render: (_: unknown, row: HealthPlan) => (
                   <Space>
                     <Button size="small" onClick={() => void openDetail(row)}>详情</Button>
-                    {(row.status === 1 || row.status === 2) && <Button size="small" onClick={() => { setEditorDraft(undefined); setEditorPlan(row); setEditorOpen(true) }}>编辑</Button>}
+                    {(row.status === 1 || row.status === 2) && (
+                      <Button size="small" onClick={() => { setEditorDraft(undefined); setEditorPlan(row); setEditorOpen(true) }}>编辑</Button>
+                    )}
                     {row.status === 1 && canSubmitInitial && (
                       <Button size="small" type="primary" onClick={() => openReview(row)}>提交审核</Button>
                     )}
@@ -198,7 +224,7 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
                     )}
                   </Space>
                 ),
-              },
+              }]),
             ]}
             pagination={{
               current: page, pageSize: PAGE_SIZE, total,
@@ -209,14 +235,18 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
         </div>
       </Card>
 
-      <PlanEditor
-        memberId={memberId} open={editorOpen} plan={editorPlan} draft={editorDraft}
-        onClose={closeEditor} onSaved={load}
-      />
-      <PlanAiDraft
-        memberId={memberId} open={aiOpen} onClose={() => setAiOpen(false)}
-        onApply={(draft) => { setAiOpen(false); setEditorPlan(undefined); setEditorDraft(draft); setEditorOpen(true) }}
-      />
+      {!readOnly && (
+        <>
+          <PlanEditor
+            memberId={memberId} open={editorOpen} plan={editorPlan} draft={editorDraft}
+            onClose={closeEditor} onSaved={load}
+          />
+          <PlanAiDraft
+            memberId={memberId} open={aiOpen} onClose={() => setAiOpen(false)}
+            onApply={(draft) => { setAiOpen(false); setEditorPlan(undefined); setEditorDraft(draft); setEditorOpen(true) }}
+          />
+        </>
+      )}
 
       <Drawer
         title={detail ? `健康方案 · ${planTitle(parts.plan)}` : '健康方案详情'}

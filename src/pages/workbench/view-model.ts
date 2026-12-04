@@ -7,6 +7,7 @@ import type {
   WorkbenchAppointmentItem,
   WorkbenchFollowupItem,
   WorkbenchOrderItem,
+  WorkbenchOverduePlanMember,
   WorkbenchPlanGroup,
   WorkbenchPlanItem,
   WorkbenchWorkOrderItem,
@@ -15,14 +16,13 @@ import { maskName } from '@/components/SensitiveText'
 import { FOLLOWUP_STATUS_MAP, FOLLOWUP_TYPE_MAP } from '@/api/modules/followup'
 import { WO_STATUS_MAP } from '@/api/modules/work-order'
 import { formatAmount, formatDateTime } from '@/utils'
-import { formatOverviewValue, readOverviewField } from './fields'
+import { formatOverviewValue, overduePlanMemberGroup, readOverviewField } from './fields'
 import type {
   ListItem,
   MainPanelConfig,
+  SidePanelConfig,
   StatRow,
-  StatsPanelConfig,
   TrendBar,
-  TrendPanelConfig,
   WorkbenchConfig,
 } from './types'
 
@@ -52,6 +52,7 @@ export function orderToListItem(order: WorkbenchOrderItem): ListItem {
     ? formatDateTime(order.created_at * 1000, 'MM-DD HH:mm')
     : ''
   const amount = order.amount != null && order.amount !== '' ? formatAmount(order.amount) : ''
+  const orderId = order.order_id ?? order.id
   return {
     title: order.service_name || '待审核订单',
     info: [
@@ -59,10 +60,12 @@ export function orderToListItem(order: WorkbenchOrderItem): ListItem {
       createdAt,
       amount,
     ].filter(Boolean).join(' · '),
-    orderId: order.order_id ?? order.id,
+    orderId,
     orderNo: order.order_no,
     tag: '待审核',
     tone: 'danger',
+    /* 直达订单审核详情 */
+    path: orderId != null ? `/order-audit/${orderId}` : undefined,
   }
 }
 
@@ -72,18 +75,21 @@ export function planToListItem(plan: WorkbenchPlanItem, group?: WorkbenchPlanGro
     info: memberText(plan.member_name, plan.member_id),
     tag: group?.audit_status === 1 ? '待初审' : '待复核',
     tone: 'danger',
-    /* 直达对应会员健康档案的「健康方案」页完成审核 */
+    /* 直达对应会员健康档案的「健康方案」页签 */
     path: plan.member_id != null ? `/health-record/${plan.member_id}?tab=plans` : undefined,
   }
 }
 
 export function warningToListItem(warning: DashboardWarningItem): ListItem {
   const severity = warning.severity ?? 0
+  const warningId = warning.id ?? warning.warning_id
   return {
     title: warning.title || '健康预警',
     info: memberText(warning.member_name, warning.member_id),
     tag: SEVERITY_TEXT[severity] ?? '待处置',
     tone: severity >= 2 ? 'danger' : 'muted',
+    /* 直达预警处置页 */
+    path: warningId != null ? `/warning/${warningId}/handle` : undefined,
   }
 }
 
@@ -97,6 +103,8 @@ export function followupToListItem(followup: WorkbenchFollowupItem): ListItem {
     info: `${memberText(followup.member_name, followup.member_id)} · ${planTime}`,
     tag: FOLLOWUP_STATUS_MAP[followup.status ?? 0] ?? '待处理',
     tone: followup.status === 2 ? 'muted' : 'danger',
+    /* 直达随访详情 */
+    path: followup.followup_id != null ? `/followup/${followup.followup_id}` : undefined,
   }
 }
 
@@ -117,6 +125,8 @@ export function workOrderToListItem(workOrder: WorkbenchWorkOrderItem): ListItem
     ].filter(Boolean).join(' · '),
     tag: WO_STATUS_MAP[status] ?? '待处理',
     tone: status === 5 ? 'success' : [1, 2, 3].includes(status) ? 'danger' : 'muted',
+    /* 直达工单详情 */
+    path: workOrder.work_order_id != null ? `/work-order/${workOrder.work_order_id}` : undefined,
   }
 }
 
@@ -148,6 +158,8 @@ export function activityToListItem(activity: DashboardRecentActivity): ListItem 
       ? `${activity.registered_count}/${activity.max_participants} 人`
       : `${activity.registered_count} 人报名`,
     tone: activity.registered_count > 0 ? 'success' : 'muted',
+    /* 直达活动详情 */
+    path: activity.activity_id != null ? `/health-activity/${activity.activity_id}` : undefined,
   }
 }
 
@@ -158,6 +170,29 @@ export function staffLoadToListItem(staff: DashboardStaffLoad): ListItem {
     info: `${position} · 待处理 ${staff.pending_count} · 已完成 ${staff.done_count} · ${staff.hours} 小时`,
     tag: `${staff.total_work} 项工作`,
     tone: staff.pending_count > 0 ? 'danger' : 'muted',
+    /* 直达人员管理 */
+    path: '/staff',
+  }
+}
+
+/** 方案待制定：逾期未制定方案的会员，点击直达该会员健康档案的方案页签。 */
+export function overduePlanMemberToListItem(member: WorkbenchOverduePlanMember): ListItem {
+  /* 后端已返回格式化时间字符串，只取日期部分保持行内紧凑 */
+  const accessDate = member.access_time ? member.access_time.split(' ')[0] : ''
+  return {
+    title: memberText(member.member_name, member.member_id),
+    info: [
+      member.access_status_name,
+      member.gender,
+      accessDate ? `接入 ${accessDate}` : '',
+      member.last_plan_end_time ? `方案止于 ${member.last_plan_end_time}` : '从未制定方案',
+    ].filter(Boolean).join(' · '),
+    tag: '方案待制定',
+    tone: 'danger',
+    /* 直达健康会员详情「健康方案」页签：列表按 member_id 定位接入记录 */
+    path: member.member_id != null
+      ? `/member?member_id=${member.member_id}&tab=plans`
+      : undefined,
   }
 }
 
@@ -181,6 +216,12 @@ export function buildMain(
       items = (workbench?.plans?.items ?? []).slice(0, TASK_LIST_LIMIT)
         .map((plan) => planToListItem(plan, workbench?.plans))
       break
+    case 'planOverdueMembers': {
+      const group = overduePlanMemberGroup(overview)
+      total = group.count
+      items = group.items.slice(0, TASK_LIST_LIMIT).map(overduePlanMemberToListItem)
+      break
+    }
     case 'warnings':
       total = workbench?.warnings?.count
       items = (workbench?.warnings?.items ?? []).slice(0, TASK_LIST_LIMIT).map(warningToListItem)
@@ -261,12 +302,10 @@ function buildTrendBars(overview: DashboardOverview | undefined): TrendBar[] {
   }))
 }
 
-export function buildSide(
-  side: StatsPanelConfig | TrendPanelConfig | undefined,
+function buildSideItem(
+  side: SidePanelConfig,
   overview: DashboardOverview | undefined,
-): StatsPanelConfig | TrendPanelConfig | undefined {
-  if (!side) return undefined
-
+): SidePanelConfig {
   if (side.type === 'stats') {
     const items = withRatio(
       side.items.map((item) => ({ ...item, value: String(formatOverviewValue(item.key, overview)) })),
@@ -281,6 +320,16 @@ export function buildSide(
     : side.footnote ?? '后端未返回趋势数据，图表为占位展示'
 
   return { ...side, bars, footnote }
+}
+
+/** 图表面板支持单个或多个配置，统一输出为数组便于网格排布。 */
+export function buildSide(
+  side: SidePanelConfig | SidePanelConfig[] | undefined,
+  overview: DashboardOverview | undefined,
+): SidePanelConfig[] | undefined {
+  if (!side) return undefined
+  const list = Array.isArray(side) ? side : [side]
+  return list.map((item) => buildSideItem(item, overview))
 }
 
 export function applyRealData(
