@@ -1,29 +1,55 @@
 /**
  * 健康会员接入详情
  * 展示申请、需求、随访与操作记录，并承载健康服务接入处理操作。
+ * 随访 / 操作记录按时间倒序紧凑渲染：操作人、角色与时间一行要点，内容最多两行并悬停看全文。
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeftOutlined } from '@ant-design/icons'
-import { Button, Card, Descriptions, Empty, List, Space, Spin, Timeline, Typography } from 'antd'
+import { Button, Card, Descriptions, Empty, Space, Spin } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import Tag from '@/components/StatusTag'
 import { healthAccessApi } from '@/api'
 import {
-  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, type HealthAccessItem,
+  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP,
+  type HealthAccessFollowupRecord, type HealthAccessItem,
 } from '@/api/modules/health-access'
 import { formatDateTime } from '@/utils'
 import AccessActions from './access-actions'
 import './index.less'
 
+/** 跟进 / 操作人角色：后端返回 Admin / Doctor 等岗位码。 */
+const ROLE_TEXT: Record<string, string> = {
+  Admin: '管理员',
+  Doctor: '医生',
+  HealthMgr: '健管师',
+  Caregiver: '照护人员',
+}
+
+const ROLE_TONE: Record<string, string> = {
+  Admin: 'purple',
+  Doctor: 'green',
+  HealthMgr: 'blue',
+  Caregiver: 'teal',
+}
+
 function formatTime(value?: number) {
   return value ? formatDateTime(value * 1000) : '-'
+}
+
+function roleText(role?: string) {
+  if (!role) return '工作人员'
+  return ROLE_TEXT[role] ?? role
 }
 
 function formatSource(value?: number) {
   if (value === 1) return '线下登记'
   return value != null ? `来源 ${value}` : '-'
+}
+
+function followupTime(record: HealthAccessFollowupRecord) {
+  return formatTime(record.time)
 }
 
 export default function HealthAccessDetail() {
@@ -51,11 +77,30 @@ export default function HealthAccessDetail() {
     return () => { active = false }
   }, [id, reloadKey])
 
+  /* 记录按时间倒序，最新一条在最上方 */
+  const followups = useMemo(
+    () => [...(detail?.followup_records ?? [])].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)),
+    [detail?.followup_records],
+  )
+  const operateRecords = useMemo(
+    () => [...(detail?.operate_records ?? [])].sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)),
+    [detail?.operate_records],
+  )
+
   return (
     <PageContainer
       title="健康会员详情"
       description="查看健康服务接入申请与记录，并完成分配、确认、跟进、拒绝和转派"
-      extra={<Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/member')}>返回列表</Button>}
+      extra={(
+        <Space>
+          {detail?.status === 5 && detail.member_id ? (
+            <Button onClick={() => navigate(`/health-record/${detail.member_id}`)}>
+              查看健康档案
+            </Button>
+          ) : null}
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/member')}>返回列表</Button>
+        </Space>
+      )}
     >
       <Spin spinning={loading} tip="正在加载详情">
         {detail ? (
@@ -63,7 +108,7 @@ export default function HealthAccessDetail() {
             <AccessActions detail={detail} onSuccess={() => setReloadKey((value) => value + 1)} />
 
             <Card variant="borderless" className="mb-card" title="基本信息">
-              <Descriptions bordered column={{ xs: 1, md: 2, xl: 3 }}>
+              <Descriptions size='small' bordered column={{ xs: 1, md: 2, xl: 3 }}>
                 <Descriptions.Item label="申请编号">{detail.apply_code || '-'}</Descriptions.Item>
                 <Descriptions.Item label="接入状态">
                   <Tag color={HEALTH_ACCESS_STATUS_COLOR_MAP[detail.status] ?? 'default'}>
@@ -97,50 +142,57 @@ export default function HealthAccessDetail() {
               </Descriptions>
             </Card>
 
-            <Card variant="borderless" className="mb-card" title="随访记录">
-              <List
-                dataSource={detail.followup_records ?? []}
-                locale={{ emptyText: '暂无随访记录' }}
-                renderItem={(record, index) => (
-                  <List.Item key={`${record.created_at ?? 'followup'}-${index}`}>
-                    <List.Item.Meta
-                      title={record.op_name || record.operator || '随访记录'}
-                      description={(
-                        <Space direction="vertical" size={4}>
-                          <span>{record.content || '-'}</span>
-                          <Typography.Text type="secondary">
-                            {record.op_name && record.operator ? `操作人员：${record.operator} · ` : ''}
-                            时间：{formatTime(record.created_at)}
-                          </Typography.Text>
-                        </Space>
-                      )}
-                    />
-                  </List.Item>
-                )}
-              />
-            </Card>
+            <div className="mb-records-grid">
+              <Card
+                variant="borderless" className="mb-card" title="随访记录"
+                extra={<span className="mb-card__count">{followups.length} 条</span>}
+              >
+                {followups.length ? (
+                  <ul className="mb-records">
+                    {followups.map((record, index) => (
+                      <li className="mb-record" key={`${record.operator_id}-${record.time ?? index}`}>
+                        <div className="mb-record__head">
+                          <Tag color={ROLE_TONE[record.operator_role ?? ''] ?? 'gray'}>
+                            {roleText(record.operator_role)}
+                          </Tag>
+                          <span className="mb-record__operator">
+                            <SensitiveText plain type="name" value={record.operator_name} />
+                          </span>
+                          <span className="mb-record__time">{followupTime(record)}</span>
+                        </div>
+                        <p className="mb-record__content" title={record.content}>{record.content || '-'}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无随访记录" />}
+              </Card>
 
-            <Card variant="borderless" className="mb-card" title="操作记录">
-              {detail.operate_records?.length ? (
-                <Timeline
-                  items={detail.operate_records.map((record, index) => ({
-                    key: `${record.created_at}-${index}`,
-                    children: (
-                      <Space direction="vertical" size={4}>
-                        <Space wrap>
-                          <Typography.Text strong>{record.action || '操作'}</Typography.Text>
-                          <Typography.Text type="secondary">{formatTime(record.created_at)}</Typography.Text>
-                        </Space>
-                        <span>{record.content || '-'}</span>
-                        <Typography.Text type="secondary">
-                          操作人员：{record.op_name || record.operator || '-'}
-                        </Typography.Text>
-                      </Space>
-                    ),
-                  }))}
-                />
-              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无操作记录" />}
-            </Card>
+              <Card
+                variant="borderless" className="mb-card" title="操作记录"
+                extra={<span className="mb-card__count">{operateRecords.length} 条</span>}
+              >
+                {operateRecords.length ? (
+                  <ul className="mb-records">
+                    {operateRecords.map((record, index) => (
+                      <li className="mb-record" key={`${record.created_at}-${index}`}>
+                        <div className="mb-record__head">
+                          <Tag color="blue" title={record.action || undefined}>
+                            {record.op_name || record.action || '操作'}
+                          </Tag>
+                          <span className="mb-record__operator">
+                            <SensitiveText plain type="name" value={record.operator} />
+                          </span>
+                          <span className="mb-record__time">{formatTime(record.created_at)}</span>
+                        </div>
+                        {record.content && (
+                          <p className="mb-record__content" title={record.content}>{record.content}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无操作记录" />}
+              </Card>
+            </div>
           </>
         ) : !loading && (
           <Card variant="borderless" className="mb-card">

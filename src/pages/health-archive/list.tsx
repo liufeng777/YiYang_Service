@@ -1,24 +1,28 @@
 /**
  * 健康档案列表
  * 使用 GET /api/v1/staff/health-archives，以 member_id 进入档案工作台。
+ * 顶部页签支持「待审核方案」（工作台方案审核入口深链：?tab=review-plans）。
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Card, Input, Select, Table } from 'antd'
+import { Button, Card, Input, Select, Table, Tabs } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
-import Tag from '@/components/StatusTag'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { healthArchiveApi } from '@/api'
-import { HEALTH_ACCESS_STATUS_MAP } from '@/api/modules/health-access'
+import { HEALTH_ACCESS_STATUS_MAP, HEALTH_ACCESS_STATUS_COLOR_MAP } from '@/api/modules/health-access'
 import { type ArchiveListItem } from '@/api/modules/health-archive'
 import { POSITIONS, type PositionCode, useUserStore } from '@/store/modules/user'
 import { formatDateTime } from '@/utils'
 import CreateMemberDrawer from './create-member-drawer'
+import PendingPlansPanel from './pending-plans-panel'
 import './index.less'
 
 interface Filters { key: string; status?: number; }
 const EMPTY_FILTERS: Filters = { key: '' }
+
+const TAB_ARCHIVES = 'archives'
+const TAB_REVIEW_PLANS = 'review-plans'
 
 /** 仅机构管理员和健管师可以实名建档。 */
 export function canCreateHealthArchive(positionCode?: PositionCode): boolean {
@@ -27,6 +31,7 @@ export function canCreateHealthArchive(positionCode?: PositionCode): boolean {
 
 export default function HealthArchiveList() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const positionCode = useUserStore((state) => state.userInfo?.positionCode)
   const canCreate = canCreateHealthArchive(positionCode)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
@@ -37,6 +42,7 @@ export default function HealthArchiveList() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [createOpen, setCreateOpen] = useState(false)
+  const activeTab = searchParams.get('tab') === TAB_REVIEW_PLANS ? TAB_REVIEW_PLANS : TAB_ARCHIVES
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -85,7 +91,11 @@ export default function HealthArchiveList() {
     },
     {
       title: '接入状态', dataIndex: 'access_status', key: 'access_status',
-      render: (value?: number) => <Tag>{value != null ? HEALTH_ACCESS_STATUS_MAP[value] ?? `状态 ${value}` : '-'}</Tag>,
+      render: (value?: number) => (
+        <span className={`status-tag status-tag--${value != null ? HEALTH_ACCESS_STATUS_COLOR_MAP[value] ?? 'gray' : 'gray'}`}>
+          {value != null ? HEALTH_ACCESS_STATUS_MAP[value] ?? '未知' : '-'}
+        </span>
+      ),
     },
     {
       title: '最后编辑', dataIndex: 'editor_name', key: 'editor_name',
@@ -107,6 +117,12 @@ export default function HealthArchiveList() {
     },
   ]
 
+  const onTabChange = (key: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', key)
+    setSearchParams(next, { replace: true })
+  }
+
   return (
     <PageContainer
       title="健康档案"
@@ -122,31 +138,50 @@ export default function HealthArchiveList() {
         </div>
       }
     >
-      <Card variant="borderless" className="filter-bar">
-        <Input
-          placeholder="会员名 / 手机号 / 编号" value={filters.key} allowClear
-          onChange={(event) => setFilters((prev) => ({ ...prev, key: event.target.value.trim() }))}
-          onPressEnter={search}
-        />
-        <Select
-          placeholder="全部状态" value={filters.status} allowClear
-          onChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
-          options={Object.entries(HEALTH_ACCESS_STATUS_MAP).map(([value, label]) => ({ value: Number(value), label }))}
-        />
-        <Button onClick={reset}>重置</Button>
-        <Button type="primary" onClick={search}>查询</Button>
-      </Card>
+      <Tabs
+        activeKey={activeTab}
+        onChange={onTabChange}
+        items={[
+          {
+            key: TAB_ARCHIVES,
+            label: '会员档案',
+            children: (
+              <>
+                <Card variant="borderless" className="filter-bar">
+                  <Input
+                    placeholder="会员名 / 手机号 / 编号" value={filters.key} allowClear
+                    onChange={(event) => setFilters((prev) => ({ ...prev, key: event.target.value.trim() }))}
+                    onPressEnter={search}
+                  />
+                  <Select
+                    placeholder="全部状态" value={filters.status} allowClear
+                    onChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
+                    options={Object.entries(HEALTH_ACCESS_STATUS_MAP).map(([value, label]) => ({ value: Number(value), label }))}
+                  />
+                  <Button onClick={reset}>重置</Button>
+                  <Button type="primary" onClick={search}>查询</Button>
+                </Card>
 
-      <Card variant="borderless" className="list-card table-fill">
-        <Table<ArchiveListItem>
-          rowKey="member_id" size="small" columns={columns} dataSource={list} loading={loading}
-          pagination={{
-            current: page, pageSize, total, showSizeChanger: true,
-            showTotal: (value) => `共 ${value} 条`,
-            onChange: (nextPage, nextPageSize) => { setPage(nextPage); setPageSize(nextPageSize) },
-          }}
-        />
-      </Card>
+                <Card variant="borderless" className="list-card table-fill">
+                  <Table<ArchiveListItem>
+                    rowKey="member_id" size="small" columns={columns} dataSource={list} loading={loading}
+                    pagination={{
+                      current: page, pageSize, total, showSizeChanger: true,
+                      showTotal: (value) => `共 ${value} 条`,
+                      onChange: (nextPage, nextPageSize) => { setPage(nextPage); setPageSize(nextPageSize) },
+                    }}
+                  />
+                </Card>
+              </>
+            ),
+          },
+          {
+            key: TAB_REVIEW_PLANS,
+            label: '待审核方案',
+            children: <PendingPlansPanel />,
+          },
+        ]}
+      />
       {canCreate && (
         <CreateMemberDrawer
           open={createOpen}

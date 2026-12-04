@@ -3,19 +3,31 @@ import type { PageParams, PageResult } from '@/types/api'
 import type { ApiData, Id } from './common'
 
 export const HEALTH_ACCESS_STATUS_MAP: Record<number, string> = {
-  1: '待处理', 2: '管理拒绝', 3: '待健管师确认', 4: '健管师拒绝', 5: '已接入',
+  0: '未接入', 1: '待处理', 2: '管理拒绝', 3: '待健管师确认', 4: '健管师拒绝', 5: '已接入',
 }
 
 /** 全局 StatusTag 色调：待处理提醒、待确认信息、拒绝风险、已接入成功。 */
 export const HEALTH_ACCESS_STATUS_COLOR_MAP: Record<number, string> = {
-  1: 'orange', 2: 'red', 3: 'blue', 4: 'red', 5: 'green',
+  0: 'gray', 1: 'orange', 2: 'red', 3: 'blue', 4: 'red', 5: 'green',
 }
 
+/** 随访记录：谁在什么时间跟进了什么内容。 */
 export interface HealthAccessFollowupRecord {
   content?: string
-  created_at?: number
-  op_name?: string
-  operator?: string
+  operator_id: number,
+  /** 跟进时间（UTC 秒） */
+  time?: number
+  operator_name?: string
+  operator_role?: string; // Admin / Doctor / HealthMgr / Caregiver
+}
+
+/** 操作记录：一次状态流转的动作名称、人员与说明。 */
+export interface HealthAccessOperateRecord {
+  action: string,
+  content: string,
+  created_at: number,
+  op_name: string, // 操作名称
+  operator: string // 操作人员名称
 }
 
 export interface HealthAccessItem extends ApiData {
@@ -32,13 +44,7 @@ export interface HealthAccessItem extends ApiData {
   member_id: number,
   member_name: string,
   mobile: string,
-  operate_records: {
-    action: string,
-    content: string,
-    created_at: number,
-    op_name: string,
-    operator: string
-  }[],
+  operate_records: HealthAccessOperateRecord[],
   relation: number,
   remark: string,
   source_type: number,

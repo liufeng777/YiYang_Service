@@ -5,7 +5,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, Input, Select, Table } from 'antd'
-import Tag from '@/components/StatusTag'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { healthAccessApi } from '@/api'
@@ -78,9 +77,9 @@ export default function MemberList() {
     {
       title: '接入状态', dataIndex: 'status', key: 'status',
       render: (value?: number) => (
-        <Tag color={value != null ? HEALTH_ACCESS_STATUS_COLOR_MAP[value] ?? 'default' : 'default'}>
-          {value != null ? HEALTH_ACCESS_STATUS_MAP[value] ?? `状态 ${value}` : '-'}
-        </Tag>
+        <span className={`status-tag status-tag--${value != null ? HEALTH_ACCESS_STATUS_COLOR_MAP[value] ?? 'gray' : 'gray'}`}>
+          {value != null ? HEALTH_ACCESS_STATUS_MAP[value] ?? '未知' : '-'}
+        </span>
       ),
     },
     { title: '登记时间', dataIndex: 'created_at', key: 'created_at', render: (value?: number) => value ? formatDateTime(value * 1000) : '-' },

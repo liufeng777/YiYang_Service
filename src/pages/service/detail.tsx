@@ -10,7 +10,7 @@ export default function ServiceDetail() {
   return (
     <PageContainer title="项目详情" description={`项目 ID：${id}`}>
       <Card bordered={false}>
-        <Descriptions column={2} title="项目信息">
+        <Descriptions size='small' column={2} title="项目信息">
           <Descriptions.Item label="项目名称">-</Descriptions.Item>
         </Descriptions>
       </Card>

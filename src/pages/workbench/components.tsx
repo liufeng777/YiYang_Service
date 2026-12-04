@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import { Skeleton, Tooltip } from 'antd'
 import { ArrowRightOutlined } from '@ant-design/icons'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import OrderNumberLink from '@/components/OrderNumberLink'
 import { useUserStore } from '@/store/modules/user'
 import { hasPathAccess } from '@/router/menu'
@@ -91,6 +91,7 @@ export function MetricRow({ items, loading = false }: { items: MetricItem[]; loa
 
 export function MainPanel({ config, loading = false }: { config: MainPanelConfig; loading?: boolean }) {
   const canAccessPath = useCanAccessPath()
+  const navigate = useNavigate()
   /* 近期活动与人员负荷信息较长，行内边距略收紧 */
   const dense = config.source === 'activities' || config.source === 'staffLoad'
   const total = config.total ?? config.items.length
@@ -115,29 +116,49 @@ export function MainPanel({ config, loading = false }: { config: MainPanelConfig
           {config.items.length === 0 && (
             <div className="wb-list__empty">{config.emptyText ?? '暂无数据'}</div>
           )}
-          {config.items.map((item, index) => (
-            <div key={`${item.title}-${index}`} className="wb-list__row">
-              <div className="wb-list__left">
-                {config.variant === 'dot' && (
-                  <span className={`wb-list__dot${item.tone === 'danger' ? ' wb-list__dot--danger' : ''}`} />
+          {config.items.map((item, index) => {
+            const jump = () => { if (item.path) navigate(item.path) }
+            return (
+              <div
+                key={`${item.title}-${index}`}
+                className={`wb-list__row${item.path ? ' wb-list__row--link' : ''}`}
+                role={item.path ? 'link' : undefined}
+                tabIndex={item.path ? 0 : undefined}
+                onClick={item.path
+                  /* 行内订单号等链接已自行处理导航时不再触发整行跳转 */
+                  ? (event) => { if (!event.defaultPrevented) jump() }
+                  : undefined}
+                onKeyDown={item.path
+                  ? (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      jump()
+                    }
+                  }
+                  : undefined}
+              >
+                <div className="wb-list__left">
+                  {config.variant === 'dot' && (
+                    <span className={`wb-list__dot${item.tone === 'danger' ? ' wb-list__dot--danger' : ''}`} />
+                  )}
+                  <span className="wb-list__title" title={item.title}>{item.title}</span>
+                </div>
+                {item.orderNo && (
+                  <OrderNumberLink
+                    className="wb-list__order"
+                    orderId={item.orderId}
+                    orderNo={item.orderNo}
+                  />
                 )}
-                <span className="wb-list__title" title={item.title}>{item.title}</span>
+                {item.info && <span className="wb-list__info" title={item.info}>{item.info}</span>}
+                {item.tag && (
+                  <span className={`status-tag status-tag--${item.tone === 'danger' ? 'red' : item.tone === 'success' ? 'green' : 'gray'}`}>
+                    {item.tag}
+                  </span>
+                )}
               </div>
-              {item.orderNo && (
-                <OrderNumberLink
-                  className="wb-list__order"
-                  orderId={item.orderId}
-                  orderNo={item.orderNo}
-                />
-              )}
-              {item.info && <span className="wb-list__info" title={item.info}>{item.info}</span>}
-              {item.tag && (
-                <span className={`status-tag status-tag--${item.tone === 'danger' ? 'red' : item.tone === 'success' ? 'green' : 'gray'}`}>
-                  {item.tag}
-                </span>
-              )}
-            </div>
-          ))}
+            )
+          })}
           {total > config.items.length && (
             <div className="wb-list__more">
               共 {total} 条，展示前 {config.items.length} 条

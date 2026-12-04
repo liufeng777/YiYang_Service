@@ -68,6 +68,8 @@ export interface ListItem {
   orderNo?: string
   tag?: string
   tone?: 'danger' | 'success' | 'muted'
+  /** 行点击跳转地址（如方案条目直达对应会员的健康方案页）。 */
+  path?: string
 }
 
 export interface MainPanelConfig extends Permissioned {

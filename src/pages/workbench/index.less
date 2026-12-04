@@ -244,6 +244,16 @@
     }
   }
 
+  /* 可点击行（如方案条目直达会员健康方案页） */
+  &__row--link {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid fade(@color-primary, 45%);
+      outline-offset: -2px;
+    }
+  }
+
   &__left {
     flex: 0 1 auto;
     display: flex;

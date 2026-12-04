@@ -17,6 +17,8 @@ const FOLLOWUP_PENDING_QUERY: JumpQuery = { status: 1 }
 const APPOINTMENT_PENDING_QUERY: JumpQuery = { status: 1 }
 /** 服务工单「已完成」状态码。 */
 const WORK_ORDER_DONE_QUERY: JumpQuery = { status: 5 }
+/** 健康档案「待审核方案」页签（方案审核在工作台之外的档案页完成）。 */
+const PLAN_REVIEW_QUERY: JumpQuery = { tab: 'review-plans' }
 
 const activityPanel: MainPanelConfig = {
   title: '近期健康活动',
@@ -109,7 +111,7 @@ const reviewDoctor: WorkbenchConfig = {
   },
   metrics: [
     taskMetric('待审核订单', 'workbench.orders.count', '/order-audit', [PERMISSIONS.ORDER_VIEW], true),
-    taskMetric('待复核方案', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true),
+    taskMetric('待复核方案', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true, PLAN_REVIEW_QUERY),
     taskMetric('待处置预警', 'workbench.warnings.count', '/warning', [PERMISSIONS.WARN_VIEW], true, WARNING_PENDING_QUERY),
   ],
   panels: [
@@ -119,7 +121,7 @@ const reviewDoctor: WorkbenchConfig = {
     },
     {
       title: '方案复核', source: 'plans', variant: 'dot', items: [], emptyText: '暂无待复核方案',
-      path: '/health-record', linkText: '进入处理', permissions: [PERMISSIONS.HEALTH_VIEW],
+      path: '/health-record', query: PLAN_REVIEW_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.HEALTH_VIEW],
     },
     {
       title: '健康预警', source: 'warnings', variant: 'dot', items: [], emptyText: '暂无待处置预警',
@@ -151,7 +153,7 @@ const healthManager: WorkbenchConfig = {
     permissions: [PERMISSIONS.HEALTH_VIEW],
   },
   metrics: [
-    taskMetric('方案待初审', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true),
+    taskMetric('方案待初审', 'workbench.plans.count', '/health-record', [PERMISSIONS.HEALTH_VIEW], true, PLAN_REVIEW_QUERY),
     taskMetric('待随访', 'workbench.followups.count', '/followup', [PERMISSIONS.FOLLOWUP], true, FOLLOWUP_PENDING_QUERY),
     taskMetric('待处理工单', 'workbench.work_orders.count', '/work-order', [PERMISSIONS.WO_VIEW], true),
     taskMetric('预约到访', 'workbench.appointments.count', '/admission', APPOINTMENT_PERMISSIONS, false, APPOINTMENT_PENDING_QUERY),
@@ -164,7 +166,7 @@ const healthManager: WorkbenchConfig = {
   panels: [
     {
       title: '方案初审', source: 'plans', variant: 'dot', items: [], emptyText: '暂无待初审方案',
-      path: '/health-record', linkText: '进入处理', permissions: [PERMISSIONS.HEALTH_VIEW],
+      path: '/health-record', query: PLAN_REVIEW_QUERY, linkText: '进入处理', permissions: [PERMISSIONS.HEALTH_VIEW],
     },
     {
       title: '随访任务', source: 'followups', variant: 'dot', items: [], emptyText: '暂无待随访任务',

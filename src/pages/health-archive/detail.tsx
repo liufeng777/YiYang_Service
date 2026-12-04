@@ -5,7 +5,7 @@ import Tag from '@/components/StatusTag'
 import {
   ArrowLeftOutlined, CalendarOutlined, PhoneOutlined, UserOutlined,
 } from '@ant-design/icons'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { healthArchiveApi } from '@/api'
@@ -16,13 +16,30 @@ import MetricsPanel from './metrics-panel'
 import HealthPlansPanel from './Plan/plans-panel'
 import './index.less'
 
+/** 档案详情页签；支持 ?tab=plans 深链直达健康方案（工作台方案审核入口使用）。 */
+const TAB_KEYS = ['basic', 'records', 'chronic', 'metrics', 'plans'] as const
+type TabKey = (typeof TAB_KEYS)[number]
+
+function isTabKey(value: string | null): value is TabKey {
+  return value != null && (TAB_KEYS as readonly string[]).includes(value)
+}
+
 export default function HealthArchiveDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const memberId = id ?? ''
+  const tabParam = searchParams.get('tab')
+  const activeTab: TabKey = isTabKey(tabParam) ? tabParam : 'basic'
   const [overview, setOverview] = useState<HealthArchiveOverview>()
   const [overviewLoading, setOverviewLoading] = useState(false)
   const [enumOptions, setEnumOptions] = useState<ArchiveEnumOptions>({})
+
+  const onTabChange = (key: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', key)
+    setSearchParams(next, { replace: true })
+  }
 
   useEffect(() => {
     setOverviewLoading(true)
@@ -48,7 +65,7 @@ export default function HealthArchiveDetail() {
           className="archive-member-summary" loading={overviewLoading}
           title={<><UserOutlined /> 会员信息</>}
         >
-          <Descriptions column={{ xs: 2, sm: 4 }}>
+          <Descriptions size='small' column={{ xs: 2, sm: 4 }}>
             <Descriptions.Item label="年龄">{member?.age != null ? `${member.age} 岁` : '-'}</Descriptions.Item>
             <Descriptions.Item label="性别">
               {member?.gender === 1 ? <Tag color="blue">男</Tag> : member?.gender === 2 ? <Tag color="magenta">女</Tag> : '-'}
@@ -63,6 +80,8 @@ export default function HealthArchiveDetail() {
           type='card'
           tabPosition="left"
           className="archive-primary-tabs"
+          activeKey={activeTab}
+          onChange={onTabChange}
           items={[
             { key: 'basic', label: '主档案与生活习惯', children: <BasicPanel memberId={memberId} overview={overview} loading={overviewLoading} enumOptions={enumOptions} /> },
             { key: 'records', label: '病史记录', children: <RecordsPanel memberId={memberId} enumOptions={enumOptions} /> },

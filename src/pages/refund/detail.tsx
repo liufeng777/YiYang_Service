@@ -10,7 +10,7 @@ export default function RefundDetail() {
   return (
     <PageContainer title="退款处理" description={`退款 ID：${id}`}>
       <Card bordered={false}>
-        <Descriptions column={2} title="退款信息">
+        <Descriptions size='small' column={2} title="退款信息">
           <Descriptions.Item label="退款金额">-</Descriptions.Item>
         </Descriptions>
       </Card>

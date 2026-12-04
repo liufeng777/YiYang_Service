@@ -72,6 +72,8 @@ export function planToListItem(plan: WorkbenchPlanItem, group?: WorkbenchPlanGro
     info: memberText(plan.member_name, plan.member_id),
     tag: group?.audit_status === 1 ? '待初审' : '待复核',
     tone: 'danger',
+    /* 直达对应会员健康档案的「健康方案」页完成审核 */
+    path: plan.member_id != null ? `/health-record/${plan.member_id}?tab=plans` : undefined,
   }
 }
 

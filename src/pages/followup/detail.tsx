@@ -68,7 +68,7 @@ export default function FollowupDetail() {
       >
         <Spin spinning={loading}>
           <Card variant="borderless" className="fu-card">
-            <Descriptions title="任务信息" column={{ xs: 1, sm: 2, lg: 3 }} bordered>
+            <Descriptions size='small' title="任务信息" column={{ xs: 1, sm: 2, lg: 3 }} bordered>
               <Descriptions.Item label="服务对象"><SensitiveText type="name" value={followup.member_name} /></Descriptions.Item>
               <Descriptions.Item label="性别 / 年龄">
                 {Number(followup.gender ?? followup.member_gender) === 1 ? '男' : Number(followup.gender ?? followup.member_gender) === 2 ? '女' : '未知'}

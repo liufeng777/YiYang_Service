@@ -2,10 +2,87 @@
  * 健康会员 - 模块样式
  * 变量与混入来自 src/styles/variables.less / mixins.less（自动注入）
  */
-
+.followup-card {
+  .ant-card-body {
+    padding-top: 4px !important;
+  }
+}
 .mb-card {
   .card-surface();
   margin-bottom: @spacing-md;
+
+  /* 卡片标题右侧的条数提示 */
+  &__count {
+    font-size: @font-size-auxiliary;
+    color: @color-text-secondary;
+  }
+}
+
+/* ===== 随访 / 操作记录（紧凑要点列表） ===== */
+.mb-records-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: @spacing-md;
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mb-records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-record {
+  padding: @spacing-xs 0;
+  border-bottom: 1px dashed @color-border;
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+.mb-record__head {
+  display: flex;
+  align-items: center;
+  gap: @spacing-xs;
+  min-width: 0;
+}
+
+.mb-record__operator {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: @font-size-label;
+  line-height: @line-height-label;
+  font-weight: @font-weight-label;
+  color: @color-text-primary;
+  .ellipsis();
+}
+
+.mb-record__time {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: @spacing-xs;
+  font-size: @font-size-auxiliary;
+  line-height: @line-height-auxiliary;
+  color: @color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-record__content {
+  margin: @spacing-2xs 0 0;
+  font-size: @font-size-label;
+  line-height: @line-height-label;
+  color: @color-text-secondary;
+  .ellipsis-multi(2);
 }
 
 .mb-row__name {

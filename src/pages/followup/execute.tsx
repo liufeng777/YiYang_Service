@@ -132,7 +132,7 @@ export default function FollowupExecute() {
       >
         <Spin spinning={loading}>
           <Card variant="borderless" className="fu-card">
-            <Descriptions title="随访任务" column={{ xs: 1, sm: 2, lg: 3 }} bordered>
+            <Descriptions size='small' title="随访任务" column={{ xs: 1, sm: 2, lg: 3 }} bordered>
               <Descriptions.Item label="任务 ID">{display(id)}</Descriptions.Item>
               <Descriptions.Item label="服务对象"><SensitiveText type="name" value={followup.member_name} /></Descriptions.Item>
               <Descriptions.Item label="会员 ID">{display(followup.member_id)}</Descriptions.Item>

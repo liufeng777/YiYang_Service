@@ -7,6 +7,7 @@ import {
 import Tag from '@/components/StatusTag'
 import { PlusOutlined, RobotOutlined } from '@ant-design/icons'
 import { planApi } from '@/api'
+import { POSITIONS, useUserStore } from '@/store/modules/user'
 import SensitiveText from '@/components/SensitiveText'
 import type {
   HealthPlan, HealthPlanDetail, HealthPlanDraft, HealthPlanStatus,
@@ -25,6 +26,10 @@ const PAGE_SIZE = 10
 
 export default function HealthPlansPanel({ memberId }: { memberId: string }) {
   const { message } = App.useApp()
+  const positionCode = useUserStore((state) => state.userInfo?.positionCode)
+  /* 两轮审核由同一个审核接口完成，后端按登录人角色推进：健管师提交初审、医生确认定稿。 */
+  const canSubmitInitial = positionCode === POSITIONS.HEALTH_MANAGER || positionCode === POSITIONS.ADMIN
+  const canDoctorReview = positionCode === POSITIONS.DOCTOR || positionCode === POSITIONS.ADMIN
   const [reviewForm] = Form.useForm<{ remark?: string }>()
   const [list, setList] = useState<HealthPlan[]>([])
   const [total, setTotal] = useState(0)
@@ -172,7 +177,19 @@ export default function HealthPlansPanel({ memberId }: { memberId: string }) {
                   <Space>
                     <Button size="small" onClick={() => void openDetail(row)}>详情</Button>
                     {(row.status === 1 || row.status === 2) && <Button size="small" onClick={() => { setEditorDraft(undefined); setEditorPlan(row); setEditorOpen(true) }}>编辑</Button>}
-                    {(row.status === 1 || row.status === 2) && <Button size="small" type="primary" onClick={() => openReview(row)}>{row.status === 1 ? '提交审核' : '医生审核'}</Button>}
+                    {row.status === 1 && canSubmitInitial && (
+                      <Button size="small" type="primary" onClick={() => openReview(row)}>提交审核</Button>
+                    )}
+                    {row.status === 2 && canDoctorReview && (
+                      <Button size="small" type="primary" onClick={() => openReview(row)}>医生审核</Button>
+                    )}
+                    {/* 审核权限按岗位区分，无权限时给出当前环节提示而不是操作按钮 */}
+                    {row.status === 1 && !canSubmitInitial && (
+                      <Tag color="orange">待健管师提交</Tag>
+                    )}
+                    {row.status === 2 && !canDoctorReview && (
+                      <Tag color="orange">待医生确认</Tag>
+                    )}
                     {row.status === 3 && <Button size="small" onClick={() => setCheckinPlan(row)}>打卡管理</Button>}
                     {row.status !== 9 && (
                       <Popconfirm title="确认中止该健康方案？" description="中止后方案进入终态，不可继续编辑。" onConfirm={() => abandon(row)}>

@@ -1,8 +1,11 @@
 /**
  * 健康服务接入操作：分配、确认、跟进、拒绝与转派。
+ * 按钮按接入状态展示，与接口的状态流转保持一致：
+ * 1 待处理 → 分配健管师 / 转派 / 拒绝；3 待健管师确认 → 确认接入 / 转派 / 拒绝；
+ * 5 已接入 → 仅可跟进；2 管理拒绝、4 健管师拒绝为终态，不再提供操作。
  */
 import { useState } from 'react'
-import { App, Button, Card, Form, Input, InputNumber, Modal, Select, Space } from 'antd'
+import { App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Typography } from 'antd'
 import { healthAccessApi, staffApi } from '@/api'
 import type { HealthAccessItem } from '@/api/modules/health-access'
 import type { StaffItem } from '@/api/modules/staff'
@@ -17,10 +20,19 @@ interface AccessActionsProps {
 const ACTION_TITLES: Record<ActionType, string> = {
   assign: '分配健管师',
   confirm: '确认接入',
-  followup: '添加跟进',
+  followup: '添加随访',
   reject: '拒绝接入',
   transfer: '转派机构',
 }
+
+/** 接入状态（health_access.status）。 */
+const ACCESS_STATUS = {
+  PENDING: 1,
+  MANAGER_REJECTED: 2,
+  WAIT_CONFIRM: 3,
+  MANAGER_CONFIRM_REJECTED: 4,
+  JOINED: 5,
+} as const
 
 export default function AccessActions({ detail, onSuccess }: AccessActionsProps) {
   const { message } = App.useApp()
@@ -29,6 +41,17 @@ export default function AccessActions({ detail, onSuccess }: AccessActionsProps)
   const [acting, setActing] = useState(false)
   const [staffs, setStaffs] = useState<StaffItem[]>([])
   const [staffLoading, setStaffLoading] = useState(false)
+
+  const status = detail.status
+  /** 待处理：可分配、转派、拒绝；待健管师确认：可确认、转派、拒绝；已接入：仅跟进。 */
+  const canAssign = status === ACCESS_STATUS.PENDING
+  const canConfirm = status === ACCESS_STATUS.WAIT_CONFIRM
+  const canReject = status === ACCESS_STATUS.PENDING || status === ACCESS_STATUS.WAIT_CONFIRM
+  const canTransfer = status === ACCESS_STATUS.PENDING || status === ACCESS_STATUS.WAIT_CONFIRM
+  const canFollowup = canReject || status === ACCESS_STATUS.JOINED
+  const isFinalRejected = status === ACCESS_STATUS.MANAGER_REJECTED
+    || status === ACCESS_STATUS.MANAGER_CONFIRM_REJECTED
+  const hasAction = canAssign || canConfirm || canReject || canTransfer || canFollowup
 
   const loadStaffs = async () => {
     setStaffLoading(true)
@@ -71,14 +94,21 @@ export default function AccessActions({ detail, onSuccess }: AccessActionsProps)
 
   return (
     <>
-      <Card variant="borderless" className="mb-card" title="接入操作">
-        <Space wrap>
-          <Button onClick={() => openAction('assign')}>分配健管师</Button>
-          <Button onClick={() => openAction('followup')}>添加跟进</Button>
-          <Button onClick={() => openAction('transfer')}>转派机构</Button>
-          <Button onClick={() => openAction('confirm')}>确认接入</Button>
-          <Button danger onClick={() => openAction('reject')}>拒绝接入</Button>
-        </Space>
+      <Card variant="borderless" className="mb-card" title="接入操作" extra={hasAction ? (
+          <Space wrap>
+            {canFollowup && <Button onClick={() => openAction('followup')}>添加随访</Button>}
+            {canAssign && <Button onClick={() => openAction('assign')}>分配健管师</Button>}
+            {canConfirm && (
+              <Button type="primary" onClick={() => openAction('confirm')}>确认接入</Button>
+            )}
+            {canTransfer && <Button onClick={() => openAction('transfer')}>转派机构</Button>}
+            {canReject && <Button danger onClick={() => openAction('reject')}>拒绝接入</Button>}
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">
+            {isFinalRejected ? '该接入申请已拒绝，无需继续操作。' : '当前状态无可执行的接入操作。'}
+          </Typography.Text>
+        )}>
       </Card>
 
       <Modal
