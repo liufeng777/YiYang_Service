@@ -404,7 +404,7 @@ export default function DispatchBoard({
       const stopAt = startAt + durationOf(o) * 60
       try {
         if (isReassignOrder(o)) {
-          await workOrderApi.reassignSchedule(o.schedule_id, {
+          await workOrderApi.reassignSchedule(o.id, {
             new_staff_id: p.staffId,
             reason: '通过派单面板调整服务人员或服务时间',
             planned_start_at: startAt,

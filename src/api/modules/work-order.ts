@@ -28,7 +28,6 @@ export interface WorkOrderItem {
   order_id: number
   order_no: string
   remark: string
-  schedule_id: number
   service_address: string
   service_id: number
   /** 当前派单的计划起止时间（秒），已派工单详情或排单详情返回。 */
