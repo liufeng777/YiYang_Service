@@ -1781,6 +1781,12 @@
                       "in": "query"
                   },
                   {
+                      "type": "string",
+                      "description": "指定会员ID数组(逗号分隔或JSON数组,如 1,2,3 或 [1,2,3])，非空时只返回这些会员的接入信息",
+                      "name": "member_ids",
+                      "in": "query"
+                  },
+                  {
                       "type": "integer",
                       "description": "最近N天(按创建时间,\u003e0生效)",
                       "name": "days",
@@ -3377,7 +3383,7 @@
                   "application/json"
               ],
               "tags": [
-                  "协同工作台-机构"
+                  "staff-机构信息"
               ],
               "summary": "修改机构服务配置（医护人员）",
               "parameters": [

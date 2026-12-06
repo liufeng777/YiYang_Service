@@ -27,6 +27,8 @@ export function buildStaffUpdatePayload(
     position_code: detail.position_code ?? '',
     status: detail.status,
     service_ids: getLeafServiceIds(detail.services),
+    avatar_url: detail.avatar_url ?? '',
+    brief: detail.brief ?? '',
     ...overrides,
   }
 }

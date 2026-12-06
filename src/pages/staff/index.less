@@ -515,6 +515,52 @@
   }
 }
 
+/* ===== 人员头像 ===== */
+.staff-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  object-fit: cover;
+  border-radius: @radius-full;
+  background: @color-primary-light;
+  color: @color-primary;
+  font-weight: @font-weight-title-card;
+  overflow: hidden;
+
+  &--empty {
+    line-height: 1;
+  }
+}
+
+/* 列表「人员」列：头像 + 姓名 / 简介 */
+.staff-cell {
+  display: flex;
+  align-items: center;
+  gap: @spacing-sm;
+  min-width: 0;
+
+  /* 简介可能较长，列内单行省略 */
+  .table-cell {
+    min-width: 0;
+
+    &__span {
+      max-width: 220px;
+      .ellipsis();
+    }
+  }
+}
+
+/* 详情页头卡简介 */
+.staff-profile__brief {
+  margin-top: @spacing-2xs;
+  max-width: 520px;
+  font-size: @font-size-label;
+  line-height: @line-height-label;
+  color: @color-text-secondary;
+  .ellipsis-multi(2);
+}
+
 .staff-upload {
   display: flex;
   align-items: center;

@@ -9,6 +9,10 @@ export interface StaffProfile {
   /** 1-本端协同人员 2-小程序服务人员 */
   staff_type: number
   title?: string
+  /** 头像地址（登录 / 资料接口返回） */
+  avatar_url?: string
+  /** 兼容头像字段命名 */
+  avatar?: string
   position?: { id: number; code: string }
   position_code?: string
   position_name?: string

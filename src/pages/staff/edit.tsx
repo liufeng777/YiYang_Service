@@ -8,6 +8,7 @@ import { staffApi } from '@/api'
 import type { PositionItem, StaffDetail } from '@/api/modules/staff'
 import { useUserStore } from '@/store/modules/user'
 import { buildStaffUpdatePayload, STAFF_TYPE_MAP } from './shared'
+import { AvatarUpload } from './avatar'
 import './index.less'
 
 interface StaffEditValues {
@@ -16,6 +17,8 @@ interface StaffEditValues {
   phone: string
   id_card?: string
   position_code: string
+  avatar_url?: string
+  brief?: string
   enabled: boolean
 }
 
@@ -24,10 +27,13 @@ export default function StaffEdit() {
   const { id } = useParams<{ id: string }>()
   const { message } = App.useApp()
   const [form] = Form.useForm<StaffEditValues>()
+  const watchedName = Form.useWatch('name', form)
   const [detail, setDetail] = useState<StaffDetail | null>(null)
   const [positions, setPositions] = useState<PositionItem[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  /* 头像上传未返回时禁用保存，避免提交空的头像地址 */
+  const [avatarUploading, setAvatarUploading] = useState(false)
   const institutionName = useUserStore((state) => state.userInfo?.institutionName)
 
   useEffect(() => {
@@ -44,6 +50,8 @@ export default function StaffEdit() {
           phone: res.phone,
           id_card: res.id_card,
           position_code: res.position_code,
+          avatar_url: res.avatar_url,
+          brief: res.brief,
           enabled: res.status === 1,
         })
       })
@@ -83,6 +91,10 @@ export default function StaffEdit() {
 
   const handleSubmit = async (values: StaffEditValues) => {
     if (!id || !detail) return
+    if (avatarUploading) {
+      message.warning('头像上传中，请稍候再保存')
+      return
+    }
     setSubmitting(true)
     try {
       await staffApi.updateStaff(id, buildStaffUpdatePayload(detail, {
@@ -91,6 +103,8 @@ export default function StaffEdit() {
         phone: values.phone.trim(),
         id_card: values.id_card?.trim() ?? '',
         position_code: values.position_code,
+        avatar_url: values.avatar_url ?? '',
+        brief: values.brief?.trim() ?? '',
         status: values.enabled ? 1 : 0,
       }))
       message.success('人员信息已更新')
@@ -143,6 +157,15 @@ export default function StaffEdit() {
                   <Form.Item name="id_card" label="身份证号">
                     <Input placeholder="请输入身份证号" maxLength={18} />
                   </Form.Item>
+                  <Form.Item name="avatar_url" label="头像">
+                    <AvatarUpload fallbackName={watchedName} onUploadingChange={setAvatarUploading} />
+                  </Form.Item>
+                  <Form.Item name="brief" label="简介">
+                    <Input.TextArea
+                      rows={3} maxLength={200} showCount
+                      placeholder="填写专业方向、擅长领域或个人简介"
+                    />
+                  </Form.Item>
                 </div>
 
                 <div className="staff-section__title">机构与人员角色</div>
@@ -165,7 +188,12 @@ export default function StaffEdit() {
 
                 <div className="staff-detail__actions">
                   <Button onClick={() => navigate(`/staff/${id}`)}>取消</Button>
-                  <Button type="primary" htmlType="submit" loading={submitting}>保存修改</Button>
+                  <Button
+                    type="primary" htmlType="submit" loading={submitting}
+                    disabled={avatarUploading}
+                  >
+                    {avatarUploading ? '头像上传中…' : '保存修改'}
+                  </Button>
                 </div>
               </Form>
             </div>

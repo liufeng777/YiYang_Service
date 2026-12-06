@@ -117,7 +117,11 @@ export default function HeaderBar() {
           }}
         >
           <Space className="layout-header__user" size={8}>
-            <Avatar size={28} icon={<UserOutlined />} style={{ background: '#27866B' }} />
+            <Avatar
+              size={28}
+              src={userInfo?.avatar || undefined}
+              icon={<UserOutlined />}
+            />
             <SensitiveText plain type="name" value={userInfo?.nickname || '管理员'} />
           </Space>
         </Dropdown>

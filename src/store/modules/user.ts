@@ -22,6 +22,7 @@ export interface UserInfo {
   /** 登录手机号 */
   phone: string
   nickname: string
+  /** 头像地址（登录接口 staff.avatar_url，顶部用户信息展示） */
   avatar?: string
   /** 岗位编码，决定工作台模板 */
   positionCode: PositionCode
@@ -183,6 +184,8 @@ export const useUserStore = create<UserState>()(
             id: staff?.id ?? 0,
             phone: staff?.phone || params.phone,
             nickname: staff?.name || `用户${params.phone.slice(-4)}`,
+            /* 登录接口返回 staff.avatar_url，兼容 avatar 命名 */
+            avatar: staff?.avatar_url || staff?.avatar || undefined,
             positionCode,
             positionName:
               staff?.position_name || current?.position_name || POSITION_NAMES[positionCode],

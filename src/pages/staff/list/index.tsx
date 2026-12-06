@@ -13,6 +13,7 @@ import SensitiveText from '@/components/SensitiveText'
 import { staffApi } from '@/api'
 import type { PositionItem, StaffItem } from '@/api/modules/staff'
 import { STAFF_TYPE_MAP } from '../shared'
+import { StaffAvatar } from '../avatar'
 import '../index.less'
 
 const STAFF_STATUS_MAP: Record<number, string> = {
@@ -164,9 +165,16 @@ export default function StaffList() {
       title: '人员',
       key: 'name',
       render: (_: unknown, row: StaffItem) => (
-        <div className='table-cell'>
-          <strong><SensitiveText plain type="name" value={row.name} /></strong>
-          <span className='table-cell__span'><SensitiveText plain type="phone" value={row.phone} /></span>
+        <div className="staff-cell">
+          <StaffAvatar src={row.avatar_url} name={row.name} size={32} />
+          <div className='table-cell'>
+            <strong><SensitiveText plain type="name" value={row.name} /></strong>
+            <span className='table-cell__span'>
+              {row.brief
+                ? row.brief
+                : <SensitiveText plain type="phone" value={row.phone} />}
+            </span>
+          </div>
         </div>
       ),
     },

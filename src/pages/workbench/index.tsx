@@ -78,16 +78,21 @@ export default function Workbench() {
   )
   const gridSideItems = sideItems.filter((item) => item.placement === 'grid')
   const fullSideItems = sideItems.filter((item) => item.placement !== 'grid')
+  const gridItemCount = gridPanels.length + gridSideItems.length
   /* 面板较多时（如健管师 6 个）一行 3 个；其余按一行 2 个排布 */
-  const gridColumns = gridPanels.length + gridSideItems.length >= 6 ? 3 : 2
+  const gridColumns = gridItemCount >= 6 ? 3 : 2
   const gridStyle = { '--wb-grid-columns': gridColumns } as CSSProperties
+  /* 只有 1~2 张卡片时改用等宽网格并排，避免瀑布流把卡片挤到同一列 */
+  const gridLayoutClass = gridItemCount > 0 && gridItemCount <= 2
+    ? ` workbench-page__grid--even workbench-page__grid--${gridItemCount}`
+    : ''
 
   return (
     <div className="workbench-page">
       <PageContainer title={title} description={config.subtitle}>
         {/* {config.banner && <AlertBanner config={config.banner} />} */}
         {/* 指标卡已移除：数量统一由下方各卡片的标题角标展示，避免同一口径重复渲染 */}
-        <div className="workbench-page__grid" style={gridStyle}>
+        <div className={`workbench-page__grid${gridLayoutClass}`} style={gridStyle}>
           {gridPanels.map((panel) => (
             <MainPanel key={`${panel.source}-${panel.title}`} config={panel} loading={loading} />
           ))}

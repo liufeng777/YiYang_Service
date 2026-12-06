@@ -33,6 +33,8 @@ export interface StaffItem {
   gender?: number
   phone: string
   avatar_url: string
+  /** 个人简介 */
+  brief?: string
   title: string
   referral_code?: string
   status: number
@@ -160,6 +162,10 @@ export interface StaffUpdatePayload {
   position_code: string
   status: number
   service_ids: number[]
+  /** 头像地址：先调上传接口拿到 url 再回填 */
+  avatar_url: string
+  /** 个人简介 */
+  brief: string
 }
 
 export function updateStaff(id: number | string, data: StaffUpdatePayload) {

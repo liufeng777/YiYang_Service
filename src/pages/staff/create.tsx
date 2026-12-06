@@ -21,6 +21,7 @@ import CredentialUpload from './credential-upload'
 import type { CredentialDraft } from './credential-upload'
 import type { StaffTypeKey } from './shared'
 import ServiceSelect from './service-select'
+import { AvatarUpload } from './avatar'
 import './index.less'
 
 const PRO_STEPS = ['基本信息', '执业资质', '服务授权']
@@ -70,6 +71,11 @@ export default function StaffCreate() {
   const [password, setPassword] = useState('')
   const [enabled, setEnabled] = useState(true)
   const [positionCode, setPositionCode] = useState<string>()
+  /* 头像（先上传拿到地址）与个人简介 */
+  const [avatarUrl, setAvatarUrl] = useState<string>()
+  const [brief, setBrief] = useState('')
+  /* 头像上传未返回时禁用提交，避免保存时还没有图片地址 */
+  const [avatarUploading, setAvatarUploading] = useState(false)
   // const [relations, setRelations] = useState<string[]>(['本机构在职'])
   const [submitting, setSubmitting] = useState(false)
   const [credentialDraft, setCredentialDraft] = useState<CredentialDraft>({ file_urls: [] })
@@ -224,6 +230,10 @@ export default function StaffCreate() {
   }
 
   const doCreate = async (staffType: number) => {
+    if (avatarUploading) {
+      message.warning('头像上传中，请稍候再提交')
+      return
+    }
     if (!currentOrg?.id) {
       message.warning('未获取到当前机构，请重新选择机构')
       return
@@ -257,6 +267,8 @@ export default function StaffCreate() {
         position_code: positionCode,
         status: enabled ? 1 : 0,
         password,
+        avatar_url: avatarUrl,
+        brief: brief.trim() || undefined,
         service_ids: staffType === 2 ? serviceIds : undefined,
       })
       if (staffType === 2) {
@@ -380,7 +392,7 @@ export default function StaffCreate() {
                     人员已存在，可快捷添加到当前机构
                   </div>
                 ) : (
-                  <div className="staff-field__hint">输入完整手机号后自动检查；已存在人员将自动回填并锁定资料。</div>
+                  <div className="staff-field__hint">输入完整手机号后自动检查；已存在人员可直接添加到当前机构。</div>
                 )}
               </div>
               <div className="staff-field">
@@ -414,6 +426,37 @@ export default function StaffCreate() {
                 />
               </div>
             </div>
+
+            {/* 头像与简介：头像先走上传接口，再把返回地址随人员信息提交 */}
+            {!existingStaffMatch && (
+              <div className="staff-form__grid">
+                <div className="staff-field">
+                  <div className="staff-field__label">头像</div>
+                  <AvatarUpload
+                    value={avatarUrl}
+                    onChange={setAvatarUrl}
+                    fallbackName={name}
+                    disabled={submitting}
+                    onUploadingChange={setAvatarUploading}
+                  />
+                  <div className="staff-field__hint">
+                    {avatarUploading ? '头像上传中，完成后可继续填写或保存…' : '支持 PNG / JPG / WebP，建议 1:1 正方形，小于 2MB。'}
+                  </div>
+                </div>
+                <div className="staff-field">
+                  <div className="staff-field__label">简介</div>
+                  <Input.TextArea
+                    rows={3}
+                    maxLength={200}
+                    showCount
+                    placeholder="填写专业方向、擅长领域或个人简介"
+                    value={brief}
+                    disabled={submitting}
+                    onChange={(e) => setBrief(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="staff-section__title">机构与人员角色</div>
             <div className="staff-form__grid">
@@ -517,8 +560,12 @@ export default function StaffCreate() {
             ) : type === 'normal' ? (
               <>
                 <Button onClick={() => navigate('/staff')}>取消</Button>
-                <Button type="primary" loading={submitting} onClick={() => doCreate(1)}>
-                  保存普通用户
+                <Button
+                  type="primary" loading={submitting}
+                  disabled={avatarUploading}
+                  onClick={() => doCreate(1)}
+                >
+                  {avatarUploading ? '头像上传中…' : '保存普通用户'}
                 </Button>
               </>
             ) : (
@@ -531,19 +578,21 @@ export default function StaffCreate() {
                 {step < 3 ? (
                   <Button
                     type="primary"
+                    /* 头像仍在上传时不允许进入下一步，避免回填地址丢失 */
+                    disabled={step === 1 && avatarUploading}
                     onClick={() => {
                       if (step === 1 && !validateBase()) return
                       if (step === 2 && !validateCredential()) return
                       setStep(step + 1)
                     }}
                   >
-                    下一步：{PRO_STEPS[step]}
+                    {step === 1 && avatarUploading ? '头像上传中…' : `下一步：${PRO_STEPS[step]}`}
                   </Button>
                 ) : (
                   <Button
                     type="primary"
                     loading={submitting}
-                    disabled={credentialUploading || !credentialUploadReady}
+                    disabled={credentialUploading || !credentialUploadReady || avatarUploading}
                     onClick={() => doCreate(2)}
                   >
                     提交并完成

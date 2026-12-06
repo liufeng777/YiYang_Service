@@ -15,6 +15,7 @@ import { staffApi } from '@/api'
 import type { CredentialItem, StaffDetail as StaffDetailData } from '@/api/modules/staff'
 import ServiceSelect from './service-select'
 import { buildStaffUpdatePayload, getLeafServiceIds, STAFF_TYPE_MAP } from './shared'
+import { StaffAvatar } from './avatar'
 import './index.less'
 
 const PRO_TABS = ['基本信息', '执业资质', '服务授权']
@@ -155,7 +156,7 @@ export default function StaffDetail() {
           {detail && (
             <div className="staff-card staff-profile">
               <div className="staff-profile__main">
-                <div className="staff-profile__avatar">{(detail.name || '-')[0]}</div>
+                <StaffAvatar src={detail.avatar_url} name={detail.name} size={56} />
                 <div>
                   <div className="staff-profile__name">
                     <SensitiveText plain type="name" value={detail.name} />
@@ -169,6 +170,9 @@ export default function StaffDetail() {
                   <div className="staff-profile__meta">
                     <SensitiveText plain type="phone" value={detail.phone} /> · 机构 #{detail.institution_name}
                   </div>
+                  {detail.brief && (
+                    <div className="staff-profile__brief" title={detail.brief}>{detail.brief}</div>
+                  )}
                 </div>
               </div>
               <div className="staff-profile__side">
