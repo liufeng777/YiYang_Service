@@ -4,7 +4,8 @@
  * - 本文件同时驱动：侧边栏菜单 + 路由表
  * - 约定：
  *   1. 导航项 path 为绝对路径；每个导航项为单页（children 中 '' 默认页承载组件）
- *   2. component 使用 React.lazy 懒加载，页面文件放在 src/pages 对应目录
+ *   2. component 使用 lazyWithReload（React.lazy 封装）懒加载，页面文件放在 src/pages
+ *      对应目录；发布新版本后旧 chunk 失效时自动刷新一次，仍失败则渲染错误页
  *   3. meta.hideInMenu = true 表示不进菜单（如详情页）
  *   4. meta.group 配置侧边栏分组标题（如「健康管理」），数组顺序即菜单顺序
  *   5. meta.permissions 控制访问权限（对齐后端 staffPermissions 权限码模型，
@@ -17,7 +18,6 @@
  *   活动与客户运营 / 组织与人员 四个分组
  * ============================================================
  */
-import { lazy } from 'react'
 import type { ReactNode } from 'react'
 import {
   DashboardOutlined,
@@ -33,6 +33,7 @@ import {
   UserOutlined,
   TeamOutlined,
 } from '@ant-design/icons'
+import lazyWithReload from '@/utils/lazyWithReload'
 import type { LazyExoticComponent, ComponentType } from 'react'
 import type { PositionCode } from '@/store/modules/user'
 
@@ -126,7 +127,7 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '工作台' },
-        component: lazy(() => import('@/pages/workbench/index')),
+        component: lazyWithReload(() => import('@/pages/workbench/index')),
       },
     ],
   },
@@ -142,17 +143,17 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '健康档案列表' },
-        component: lazy(() => import('@/pages/health-archive/list')),
+        component: lazyWithReload(() => import('@/pages/health-archive/list')),
       },
       {
         path: 'metric-management',
         meta: { title: '检测项管理', hideInMenu: true },
-        component: lazy(() => import('@/pages/metric-management/index')),
+        component: lazyWithReload(() => import('@/pages/metric-management/index')),
       },
       {
         path: ':id',
         meta: { title: '健康档案维护', hideInMenu: true },
-        component: lazy(() => import('@/pages/health-archive/detail')),
+        component: lazyWithReload(() => import('@/pages/health-archive/detail')),
       },
     ],
   },
@@ -166,12 +167,12 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '健康会员列表' },
-        component: lazy(() => import('@/pages/member/list')),
+        component: lazyWithReload(() => import('@/pages/member/list')),
       },
       {
         path: ':id',
         meta: { title: '健康会员详情', hideInMenu: true },
-        component: lazy(() => import('@/pages/member/access-detail')),
+        component: lazyWithReload(() => import('@/pages/member/access-detail')),
       },
     ],
   },
@@ -184,27 +185,27 @@ export const routes: RouteConfig[] = [
   //     {
   //       path: '',
   //       meta: { title: '线索登记', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/leads/index')),
+  //       component: lazyWithReload(() => import('@/pages/leads/index')),
   //     },
   //     {
   //       path: 'create',
   //       meta: { title: '新增线索', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/leads/edit')),
+  //       component: lazyWithReload(() => import('@/pages/leads/edit')),
   //     },
   //     {
   //       path: 'edit/:id',
   //       meta: { title: '编辑线索', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/leads/edit')),
+  //       component: lazyWithReload(() => import('@/pages/leads/edit')),
   //     },
   //     {
   //       path: ':id/verify',
   //       meta: { title: '完成实名认证', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/leads/verify')),
+  //       component: lazyWithReload(() => import('@/pages/leads/verify')),
   //     },
   //     {
   //       path: ':id/convert-success',
   //       meta: { title: '转档成功', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/leads/convert-success')),
+  //       component: lazyWithReload(() => import('@/pages/leads/convert-success')),
   //     },
   //   ],
   // },
@@ -215,42 +216,42 @@ export const routes: RouteConfig[] = [
   //     {
   //       path: '',
   //       meta: { title: '档案列表' },
-  //       component: lazy(() => import('@/pages/health')),
+  //       component: lazyWithReload(() => import('@/pages/health')),
   //     },
   //     {
   //       path: 'create',
   //       meta: { title: '新建健康档案', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/health/create')),
+  //       component: lazyWithReload(() => import('@/pages/health/create')),
   //     },
   //     {
   //       path: 'import',
   //       meta: { title: '批量导入', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/health/import')),
+  //       component: lazyWithReload(() => import('@/pages/health/import')),
   //     },
   //     {
   //       path: ':id',
   //       meta: { title: '档案概览', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/health/profile')),
+  //       component: lazyWithReload(() => import('@/pages/health/profile')),
   //     },
   //     {
   //       path: ':id/disease/:diseaseKey',
   //       meta: { title: '专病档案', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/health/disease')),
+  //       component: lazyWithReload(() => import('@/pages/health/disease')),
   //     },
   //     {
   //       path: ':id/assign',
   //       meta: { title: '分配管理团队', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/health/assign')),
+  //       component: lazyWithReload(() => import('@/pages/health/assign')),
   //     },
   //     {
   //       path: ':id/risk-level',
   //       meta: { title: '分层分级详情', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/health/risk-level')),
+  //       component: lazyWithReload(() => import('@/pages/health/risk-level')),
   //     },
   //     {
   //       path: ':id/risk-change',
   //       meta: { title: '分层变化处理', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/health/risk-change')),
+  //       component: lazyWithReload(() => import('@/pages/health/risk-change')),
   //     },
   //   ],
   // },
@@ -261,27 +262,27 @@ export const routes: RouteConfig[] = [
   //     {
   //       path: '',
   //       meta: { title: '测评列表' },
-  //       component: lazy(() => import('@/pages/assess/list')),
+  //       component: lazyWithReload(() => import('@/pages/assess/list')),
   //     },
   //     {
   //       path: 'create',
   //       meta: { title: '新建健康力测评', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/assess/create')),
+  //       component: lazyWithReload(() => import('@/pages/assess/create')),
   //     },
   //     {
   //       path: ':id',
   //       meta: { title: '健康力测评详情', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/assess/detail')),
+  //       component: lazyWithReload(() => import('@/pages/assess/detail')),
   //     },
   //     {
   //       path: ':id/entry',
   //       meta: { title: '健康力测评原始数据', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/assess/entry')),
+  //       component: lazyWithReload(() => import('@/pages/assess/entry')),
   //     },
   //     {
   //       path: ':id/analysis',
   //       meta: { title: '健康力测评专业确认', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/assess/analysis')),
+  //       component: lazyWithReload(() => import('@/pages/assess/analysis')),
   //     },
   //   ],
   // },
@@ -295,22 +296,22 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '我的随访' },
-        component: lazy(() => import('@/pages/followup/index')),
+        component: lazyWithReload(() => import('@/pages/followup/index')),
       },
       {
         path: 'create',
         meta: { title: '新建随访', hideInMenu: true },
-        component: lazy(() => import('@/pages/followup/create')),
+        component: lazyWithReload(() => import('@/pages/followup/create')),
       },
       {
         path: ':id',
         meta: { title: '随访详情', hideInMenu: true },
-        component: lazy(() => import('@/pages/followup/detail')),
+        component: lazyWithReload(() => import('@/pages/followup/detail')),
       },
       {
         path: ':id/execute',
         meta: { title: '执行随访', hideInMenu: true },
-        component: lazy(() => import('@/pages/followup/execute')),
+        component: lazyWithReload(() => import('@/pages/followup/execute')),
       },
     ],
   },
@@ -324,17 +325,17 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '预警列表' },
-        component: lazy(() => import('@/pages/warning/index')),
+        component: lazyWithReload(() => import('@/pages/warning/index')),
       },
       {
         path: ':id/handle',
         meta: { title: '健康预警医生处置', hideInMenu: true },
-        component: lazy(() => import('@/pages/warning/handle')),
+        component: lazyWithReload(() => import('@/pages/warning/handle')),
       },
       {
         path: ':id/close',
         meta: { title: '关闭健康预警', hideInMenu: true },
-        component: lazy(() => import('@/pages/warning/close')),
+        component: lazyWithReload(() => import('@/pages/warning/close')),
       },
     ],
   },
@@ -353,13 +354,13 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '订单审核' },
-        component: lazy(() => import('@/pages/order-audit/index')),
+        component: lazyWithReload(() => import('@/pages/order-audit/index')),
       },
       {
         path: ':id',
         // 工单等页面允许四岗位查看关联订单；审核操作仍在详情内按岗位隐藏。
         meta: { title: '订单详情', hideInMenu: true, positions: ALL_POSITIONS },
-        component: lazy(() => import('@/pages/order-audit/detail')),
+        component: lazyWithReload(() => import('@/pages/order-audit/detail')),
       },
     ],
   },
@@ -376,12 +377,12 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '服务工单' },
-        component: lazy(() => import('@/pages/work-order/index')),
+        component: lazyWithReload(() => import('@/pages/work-order/index')),
       },
       {
         path: ':id',
         meta: { title: '服务工单详情', hideInMenu: true },
-        component: lazy(() => import('@/pages/work-order/detail')),
+        component: lazyWithReload(() => import('@/pages/work-order/detail')),
       },
 
     ],
@@ -398,27 +399,27 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '健康活动' },
-        component: lazy(() => import('@/pages/activity/index')),
+        component: lazyWithReload(() => import('@/pages/activity/index')),
       },
       {
         path: ':id',
         meta: { title: '活动详情', hideInMenu: true },
-        component: lazy(() => import('@/pages/activity/detail')),
+        component: lazyWithReload(() => import('@/pages/activity/detail')),
       },
       {
         path: ':id/registrations',
         meta: { title: '报名名单', hideInMenu: true },
-        component: lazy(() => import('@/pages/activity/registrations')),
+        component: lazyWithReload(() => import('@/pages/activity/registrations')),
       },
       {
         path: ':id/registrations/:rid/contact',
         meta: { title: '联系确认', hideInMenu: true },
-        component: lazy(() => import('@/pages/activity/contact')),
+        component: lazyWithReload(() => import('@/pages/activity/contact')),
       },
       {
         path: ':id/check-in',
         meta: { title: '现场签到', hideInMenu: true },
-        component: lazy(() => import('@/pages/activity/checkin')),
+        component: lazyWithReload(() => import('@/pages/activity/checkin')),
       },
     ],
   },
@@ -432,7 +433,7 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '咨询管理' },
-        component: lazy(() => import('@/pages/consultation/index')),
+        component: lazyWithReload(() => import('@/pages/consultation/index')),
       },
     ],
   },
@@ -450,7 +451,7 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '入住协同' },
-        component: lazy(() => import('@/pages/admission/index')),
+        component: lazyWithReload(() => import('@/pages/admission/index')),
       },
     ],
   },
@@ -466,7 +467,7 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '机构信息' },
-        component: lazy(() => import('@/pages/institution/list')),
+        component: lazyWithReload(() => import('@/pages/institution/list')),
       },
     ],
   },
@@ -480,32 +481,32 @@ export const routes: RouteConfig[] = [
       {
         path: '',
         meta: { title: '人员列表' },
-        component: lazy(() => import('@/pages/staff/list')),
+        component: lazyWithReload(() => import('@/pages/staff/list')),
       },
       {
         path: 'create',
         meta: { title: '新增人员', hideInMenu: true },
-        component: lazy(() => import('@/pages/staff/create')),
+        component: lazyWithReload(() => import('@/pages/staff/create')),
       },
       {
         path: ':id/edit',
         meta: { title: '编辑人员', hideInMenu: true },
-        component: lazy(() => import('@/pages/staff/edit')),
+        component: lazyWithReload(() => import('@/pages/staff/edit')),
       },
       {
         path: ':id/authorize',
         meta: { title: '配置服务授权', hideInMenu: true },
-        component: lazy(() => import('@/pages/staff/authorize')),
+        component: lazyWithReload(() => import('@/pages/staff/authorize')),
       },
       {
         path: ':id',
         meta: { title: '人员详情', hideInMenu: true },
-        component: lazy(() => import('@/pages/staff/detail')),
+        component: lazyWithReload(() => import('@/pages/staff/detail')),
       },
       {
         path: ':id/credential-upload',
         meta: { title: '上传执业资质', hideInMenu: true },
-        component: lazy(() => import('@/pages/staff/credential-upload')),
+        component: lazyWithReload(() => import('@/pages/staff/credential-upload')),
       },
     ],
   },
@@ -516,27 +517,27 @@ export const routes: RouteConfig[] = [
   //     {
   //       path: '',
   //       meta: { title: '团队列表' },
-  //       component: lazy(() => import('@/pages/team/list')),
+  //       component: lazyWithReload(() => import('@/pages/team/list')),
   //     },
   //     {
   //       path: 'create',
   //       meta: { title: '新建团队', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/team/create')),
+  //       component: lazyWithReload(() => import('@/pages/team/create')),
   //     },
   //     {
   //       path: 'unassigned',
   //       meta: { title: '待分配患者', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/team/unassigned')),
+  //       component: lazyWithReload(() => import('@/pages/team/unassigned')),
   //     },
   //     {
   //       path: 'assign',
   //       meta: { title: '批量分配管理团队', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/team/assign')),
+  //       component: lazyWithReload(() => import('@/pages/team/assign')),
   //     },
   //     {
   //       path: ':id',
   //       meta: { title: '团队详情', hideInMenu: true },
-  //       component: lazy(() => import('@/pages/team/detail')),
+  //       component: lazyWithReload(() => import('@/pages/team/detail')),
   //     },
   //   ],
   // }
