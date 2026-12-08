@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  App, Button, Card, DatePicker, Form, Input, InputNumber,
-  Popconfirm, Radio, Select, Space, Table, Tabs,
+  App, Button, Card, Collapse, DatePicker, Form, Input, InputNumber,
+  Popconfirm, Radio, Select, Space, Spin, Table, Tabs,
 } from 'antd'
 import Tag from '@/components/StatusTag'
 import type { Dayjs } from 'dayjs'
@@ -29,6 +29,9 @@ interface BasicProps {
 
 /** 血型「0-未知」选项：后端字典未包含时由前端补足。 */
 const BLOOD_TYPE_UNKNOWN: ArchiveEnumOption = { value: 0, label: '未知' }
+
+/** 主档案 / 生活习惯手风琴面板 key，默认两块都展开 */
+const ARCHIVE_ACCORDION_KEYS: string[] = ['basic', 'lifestyle']
 
 /** 生活习惯中的下拉字段，初始值不在选项内时需要置空。 */
 const LIFESTYLE_ENUM_FIELDS = [
@@ -70,6 +73,8 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
   const [basicForm] = Form.useForm()
   const [lifestyleForm] = Form.useForm()
   const [saving, setSaving] = useState<'basic' | 'lifestyle' | null>(null)
+  // 手风琴默认两块都展开；各自可折叠，折叠后剩余高度归展开项
+  const [activeKeys, setActiveKeys] = useState<string[]>(ARCHIVE_ACCORDION_KEYS)
 
   const bloodTypeOptions = useMemo(() => {
     const options = enumOptions.blood_type ?? []
@@ -151,130 +156,149 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
 
   return (
     <div className="archive-basic-layout">
-      <Card
-        title="主档案" className="archive-form-card" loading={loading}
-        extra={<Button type="primary" loading={saving === 'basic'} onClick={saveBasic}>保存主档案</Button>}
-      >
-        <Form form={basicForm} layout="vertical" className="archive-fields archive-fields--basic">
-          {/* <Form.Item name="archive_no" label="档案编号"><Input placeholder="请输入档案编号" /></Form.Item> */}
-          <Form.Item name="blood_type" label="血型">
-            <Select {...selectProps} options={bloodTypeOptions} placeholder="请选择血型" />
-          </Form.Item>
-          <Form.Item name="height" label="身高（cm）" rules={measureRules({ min: 30, max: 250, unit: 'cm' })}>
-            <Input placeholder="请输入身高，如 165" />
-          </Form.Item>
-          <Form.Item name="weight" label="体重（kg）" rules={measureRules({ min: 2, max: 300, unit: 'kg' })}>
-            <Input placeholder="请输入体重，如 60.5" />
-          </Form.Item>
-          <Form.Item name="marital_status" label="婚姻状况">
-            <Select {...selectProps} options={maritalOptions} placeholder="请选择婚姻状况" />
-          </Form.Item>
-          <Form.Item name="nation" label="民族"><Input placeholder="请输入民族" /></Form.Item>
-          <Form.Item name="occupation" label="职业"><Input placeholder="请输入职业" /></Form.Item>
-          <Form.Item name="remark" label="备注" style={{marginBottom: 0}} className="archive-field-wide"><Input placeholder="补充档案备注" /></Form.Item>
-        </Form>
-      </Card>
-
-      <Card
-        title="生活习惯" className="archive-form-card" loading={loading}
-        extra={<Button type="primary" loading={saving === 'lifestyle'} onClick={saveLifestyle}>保存生活习惯</Button>}
-      >
-        <Form form={lifestyleForm} layout="vertical" className="archive-lifestyle-form">
-          <section className="archive-form-section">
-            <h4>饮食与营养</h4>
-            <div className="archive-fields archive-fields--lifestyle">
-              <Form.Item name="staple_food" label="主食"><Input /></Form.Item>
-              <Form.Item name="diet_habit" label="饮食习惯"><Select {...selectProps} options={enumOptions.diet_habit} placeholder="请选择饮食习惯" /></Form.Item>
-              <Form.Item name="eating_mode" label="进食方式"><Select {...selectProps} options={enumOptions.eating_mode} placeholder="请选择进食方式" /></Form.Item>
-              <Form.Item name="diet_desc" label="饮食描述" className="archive-field-wide"><Input /></Form.Item>
-            </div>
-          </section>
-          <section className="archive-form-section">
-            <h4>运动与活动</h4>
-            <div className="archive-fields archive-fields--lifestyle">
-              <Form.Item name="activity_level" label="活动强度"><Select {...selectProps} options={enumOptions.activity_level} placeholder="请选择活动强度" /></Form.Item>
-              <Form.Item name="exercise_habit" label="运动习惯"><Select {...selectProps} options={enumOptions.exercise_habit} placeholder="请选择运动习惯" /></Form.Item>
-              <Form.Item name="exercise_type" label="运动方式">
-                <Input
-                  disabled={inactiveMap.exercise_type}
-                  placeholder={inactiveMap.exercise_type ? LIFESTYLE_LINK_HINTS.exercise_type : undefined}
-                />
-              </Form.Item>
-              <Form.Item name="exercise_freq" label="运动频率">
-                <Select
-                  {...selectProps} options={enumOptions.exercise_freq}
-                  disabled={inactiveMap.exercise_freq}
-                  placeholder={inactiveMap.exercise_freq ? LIFESTYLE_LINK_HINTS.exercise_freq : '请选择运动频率'}
-                />
-              </Form.Item>
-              <Form.Item name="exercise_duration" label="运动时长">
-                <Select
-                  {...selectProps} options={enumOptions.exercise_duration}
-                  disabled={inactiveMap.exercise_duration}
-                  placeholder={inactiveMap.exercise_duration ? LIFESTYLE_LINK_HINTS.exercise_duration : '请选择运动时长'}
-                />
-              </Form.Item>
-            </div>
-          </section>
-          <section className="archive-form-section">
-            <h4>睡眠情况</h4>
-            <div className="archive-fields archive-fields--lifestyle">
-              <Form.Item
-                name="sleep_hour" label="睡眠时长（小时）"
-                rules={measureRules({ min: 0, max: 24, unit: '小时' })}
-              >
-                <Input placeholder="请输入睡眠时长，如 7.5" />
-              </Form.Item>
-              <Form.Item name="sleep_quality" label="睡眠质量"><Select {...selectProps} options={enumOptions.sleep_quality} placeholder="请选择睡眠质量" /></Form.Item>
-              <Form.Item name="sleep_medication" label="睡眠用药"><Select {...selectProps} options={enumOptions.sleep_medication} placeholder="请选择睡眠用药情况" /></Form.Item>
-            </div>
-          </section>
-          <div className="archive-habit-grid">
-            <section className="archive-form-section">
-              <h4>吸烟情况</h4>
-              <div className="archive-fields archive-fields--lifestyle">
-                <Form.Item name="smoking_status" label="吸烟状态"><Select {...selectProps} options={enumOptions.smoking_status} placeholder="请选择吸烟状态" /></Form.Item>
-                <Form.Item name="smoke_daily" label="每日吸烟量">
-                  <InputNumber
-                    precision={0}
-                    disabled={inactiveMap.smoke_daily}
-                    placeholder={inactiveMap.smoke_daily ? LIFESTYLE_LINK_HINTS.smoke_daily : undefined}
-                  />
-                </Form.Item>
-                <Form.Item name="smoke_years" label="吸烟年数">
-                  <InputNumber
-                    precision={0}
-                    disabled={inactiveMap.smoke_years}
-                    placeholder={inactiveMap.smoke_years ? LIFESTYLE_LINK_HINTS.smoke_years : undefined}
-                  />
-                </Form.Item>
+      {loading && <Spin className="archive-basic-spin" />}
+      <Collapse
+        ghost
+        activeKey={activeKeys}
+        onChange={setActiveKeys}
+        items={[
+          {
+            key: 'basic',
+            label: '主档案',
+            extra: (
+              <div className="archive-accordion-extra" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                <Button type="primary" loading={saving === 'basic'} onClick={saveBasic}>保存主档案</Button>
               </div>
-            </section>
-            <section className="archive-form-section">
-              <h4>饮酒情况</h4>
-              <div className="archive-fields archive-fields--lifestyle">
-                <Form.Item name="drink_status" label="饮酒状态"><Select {...selectProps} options={enumOptions.drink_status} placeholder="请选择饮酒状态" /></Form.Item>
-                <Form.Item name="drink_type" label="饮酒类型">
-                  <Input
-                    disabled={inactiveMap.drink_type}
-                    placeholder={inactiveMap.drink_type ? LIFESTYLE_LINK_HINTS.drink_type : undefined}
-                  />
+            ),
+            children: (
+              <Form form={basicForm} layout="vertical" className="archive-fields archive-fields--basic">
+                {/* <Form.Item name="archive_no" label="档案编号"><Input placeholder="请输入档案编号" /></Form.Item> */}
+                <Form.Item name="blood_type" label="血型">
+                  <Select {...selectProps} options={bloodTypeOptions} placeholder="请选择血型" />
                 </Form.Item>
+                <Form.Item name="height" label="身高（cm）" rules={measureRules({ min: 30, max: 250, unit: 'cm' })}>
+                  <Input placeholder="请输入身高，如 165" />
+                </Form.Item>
+                <Form.Item name="weight" label="体重（kg）" rules={measureRules({ min: 2, max: 300, unit: 'kg' })}>
+                  <Input placeholder="请输入体重，如 60.5" />
+                </Form.Item>
+                <Form.Item name="marital_status" label="婚姻状况">
+                  <Select {...selectProps} options={maritalOptions} placeholder="请选择婚姻状况" />
+                </Form.Item>
+                <Form.Item name="nation" label="民族"><Input placeholder="请输入民族" /></Form.Item>
+                <Form.Item name="occupation" label="职业"><Input placeholder="请输入职业" /></Form.Item>
+                <Form.Item name="remark" label="备注" style={{marginBottom: 0}} className="archive-field-wide"><Input placeholder="补充档案备注" /></Form.Item>
+              </Form>
+            ),
+          },
+          {
+            key: 'lifestyle',
+            label: '生活习惯',
+            extra: (
+              <div className="archive-accordion-extra" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                <Button type="primary" loading={saving === 'lifestyle'} onClick={saveLifestyle}>保存生活习惯</Button>
               </div>
-            </section>
-          </div>
-          <section className="archive-form-section">
-            <h4>感官与精神状态</h4>
-            <div className="archive-fields archive-fields--lifestyle">
-              <Form.Item name="vision_status" label="视力状况"><Select {...selectProps} options={enumOptions.vision_status} placeholder="请选择视力状况" /></Form.Item>
-              <Form.Item name="hearing_status" label="听力状况"><Select {...selectProps} options={enumOptions.hearing_status} placeholder="请选择听力状况" /></Form.Item>
-              <Form.Item name="oral_status" label="口腔状况"><Select {...selectProps} options={enumOptions.oral_status} placeholder="请选择口腔状况" /></Form.Item>
-              <Form.Item name="mental_status" label="精神状况"><Select {...selectProps} options={enumOptions.mental_status} placeholder="请选择精神状况" /></Form.Item>
-              <Form.Item name="occupational_hazard" label="职业危害" className="archive-field-wide"><Input /></Form.Item>
-            </div>
-          </section>
-        </Form>
-      </Card>
+            ),
+            children: (
+              <Form form={lifestyleForm} layout="vertical" className="archive-lifestyle-form">
+                <section className="archive-form-section">
+                  <h4>饮食与营养</h4>
+                  <div className="archive-fields archive-fields--lifestyle">
+                    <Form.Item name="staple_food" label="主食"><Input /></Form.Item>
+                    <Form.Item name="diet_habit" label="饮食习惯"><Select {...selectProps} options={enumOptions.diet_habit} placeholder="请选择饮食习惯" /></Form.Item>
+                    <Form.Item name="eating_mode" label="进食方式"><Select {...selectProps} options={enumOptions.eating_mode} placeholder="请选择进食方式" /></Form.Item>
+                    <Form.Item name="diet_desc" label="饮食描述" className="archive-field-wide"><Input /></Form.Item>
+                  </div>
+                </section>
+                <section className="archive-form-section">
+                  <h4>运动与活动</h4>
+                  <div className="archive-fields archive-fields--lifestyle">
+                    <Form.Item name="activity_level" label="活动强度"><Select {...selectProps} options={enumOptions.activity_level} placeholder="请选择活动强度" /></Form.Item>
+                    <Form.Item name="exercise_habit" label="运动习惯"><Select {...selectProps} options={enumOptions.exercise_habit} placeholder="请选择运动习惯" /></Form.Item>
+                    <Form.Item name="exercise_type" label="运动方式">
+                      <Input
+                        disabled={inactiveMap.exercise_type}
+                        placeholder={inactiveMap.exercise_type ? LIFESTYLE_LINK_HINTS.exercise_type : undefined}
+                      />
+                    </Form.Item>
+                    <Form.Item name="exercise_freq" label="运动频率">
+                      <Select
+                        {...selectProps} options={enumOptions.exercise_freq}
+                        disabled={inactiveMap.exercise_freq}
+                        placeholder={inactiveMap.exercise_freq ? LIFESTYLE_LINK_HINTS.exercise_freq : '请选择运动频率'}
+                      />
+                    </Form.Item>
+                    <Form.Item name="exercise_duration" label="运动时长">
+                      <Select
+                        {...selectProps} options={enumOptions.exercise_duration}
+                        disabled={inactiveMap.exercise_duration}
+                        placeholder={inactiveMap.exercise_duration ? LIFESTYLE_LINK_HINTS.exercise_duration : '请选择运动时长'}
+                      />
+                    </Form.Item>
+                  </div>
+                </section>
+                <section className="archive-form-section">
+                  <h4>睡眠情况</h4>
+                  <div className="archive-fields archive-fields--lifestyle">
+                    <Form.Item
+                      name="sleep_hour" label="睡眠时长（小时）"
+                      rules={measureRules({ min: 0, max: 24, unit: '小时' })}
+                    >
+                      <Input placeholder="请输入睡眠时长，如 7.5" />
+                    </Form.Item>
+                    <Form.Item name="sleep_quality" label="睡眠质量"><Select {...selectProps} options={enumOptions.sleep_quality} placeholder="请选择睡眠质量" /></Form.Item>
+                    <Form.Item name="sleep_medication" label="睡眠用药"><Select {...selectProps} options={enumOptions.sleep_medication} placeholder="请选择睡眠用药情况" /></Form.Item>
+                  </div>
+                </section>
+                <div className="archive-habit-grid">
+                  <section className="archive-form-section">
+                    <h4>吸烟情况</h4>
+                    <div className="archive-fields archive-fields--lifestyle">
+                      <Form.Item name="smoking_status" label="吸烟状态"><Select {...selectProps} options={enumOptions.smoking_status} placeholder="请选择吸烟状态" /></Form.Item>
+                      <Form.Item name="smoke_daily" label="每日吸烟量">
+                        <InputNumber
+                          precision={0}
+                          disabled={inactiveMap.smoke_daily}
+                          placeholder={inactiveMap.smoke_daily ? LIFESTYLE_LINK_HINTS.smoke_daily : undefined}
+                        />
+                      </Form.Item>
+                      <Form.Item name="smoke_years" label="吸烟年数">
+                        <InputNumber
+                          precision={0}
+                          disabled={inactiveMap.smoke_years}
+                          placeholder={inactiveMap.smoke_years ? LIFESTYLE_LINK_HINTS.smoke_years : undefined}
+                        />
+                      </Form.Item>
+                    </div>
+                  </section>
+                  <section className="archive-form-section">
+                    <h4>饮酒情况</h4>
+                    <div className="archive-fields archive-fields--lifestyle">
+                      <Form.Item name="drink_status" label="饮酒状态"><Select {...selectProps} options={enumOptions.drink_status} placeholder="请选择饮酒状态" /></Form.Item>
+                      <Form.Item name="drink_type" label="饮酒类型">
+                        <Input
+                          disabled={inactiveMap.drink_type}
+                          placeholder={inactiveMap.drink_type ? LIFESTYLE_LINK_HINTS.drink_type : undefined}
+                        />
+                      </Form.Item>
+                    </div>
+                  </section>
+                </div>
+                <section className="archive-form-section">
+                  <h4>感官与精神状态</h4>
+                  <div className="archive-fields archive-fields--lifestyle">
+                    <Form.Item name="vision_status" label="视力状况"><Select {...selectProps} options={enumOptions.vision_status} placeholder="请选择视力状况" /></Form.Item>
+                    <Form.Item name="hearing_status" label="听力状况"><Select {...selectProps} options={enumOptions.hearing_status} placeholder="请选择听力状况" /></Form.Item>
+                    <Form.Item name="oral_status" label="口腔状况"><Select {...selectProps} options={enumOptions.oral_status} placeholder="请选择口腔状况" /></Form.Item>
+                    <Form.Item name="mental_status" label="精神状况"><Select {...selectProps} options={enumOptions.mental_status} placeholder="请选择精神状况" /></Form.Item>
+                    <Form.Item name="occupational_hazard" label="职业危害" className="archive-field-wide"><Input /></Form.Item>
+                  </div>
+                </section>
+              </Form>
+            ),
+          },
+        ]}
+      />
     </div>
   )
 }
