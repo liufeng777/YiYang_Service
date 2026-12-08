@@ -13,7 +13,6 @@ import type { ArchiveEnumOptions, HealthArchiveOverview } from '@/api/modules/he
 import { BasicPanel, RecordsPanel } from './archive-forms'
 import ChronicPanel from './chronic-panel'
 import MetricsPanel from './metrics-panel'
-import HealthPlansPanel from './Plan/plans-panel'
 import './index.less'
 
 /** 档案详情页签；支持 ?tab=plans 深链直达健康方案列表（只读，方案在健康会员模块维护）。 */
@@ -87,7 +86,6 @@ export default function HealthArchiveDetail() {
             { key: 'records', label: '病史记录', children: <RecordsPanel memberId={memberId} enumOptions={enumOptions} /> },
             { key: 'chronic', label: '慢病专病', children: <ChronicPanel memberId={memberId} /> },
             { key: 'metrics', label: '健康指标', children: <MetricsPanel memberId={memberId} /> },
-            { key: 'plans', label: '健康方案', children: <HealthPlansPanel memberId={memberId} mode="records" /> },
           ]}
         />
       </div>
