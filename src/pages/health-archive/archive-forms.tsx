@@ -10,11 +10,14 @@ import type { Dayjs } from 'dayjs'
 import { healthArchiveApi } from '@/api'
 import FormDrawer from '@/components/FormDrawer'
 import type {
-  ArchiveEnumOption, ArchiveEnumOptions, HealthArchiveOverview,
+  ArchiveEnumOption, ArchiveEnumOptions, HealthArchiveOverview, LifestyleRecord,
 } from '@/api/modules/health-archive'
 import type { ArchiveData } from './Plan/shared'
 import { toDayjs } from './Plan/shared'
 import { archiveEnumColor, archiveEnumLabel } from './archive-enums'
+import {
+  LIFESTYLE_LINK_HINTS, buildInactiveMap, inactiveDependentNames, stripInactiveLifestyle,
+} from './archive-linkage'
 import { formatDateTime } from '@/utils'
 
 interface BasicProps {
@@ -99,6 +102,27 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
     lifestyleForm.setFieldsValue(lifestyleValues)
   }, [overview, enumOptions, bloodTypeOptions, maritalOptions, defaultMarital, basicForm, lifestyleForm])
 
+  // 生活习惯联动：监听三个主字段，派生字段随之清空并禁用
+  const smokingStatus = Form.useWatch('smoking_status', lifestyleForm)
+  const drinkStatus = Form.useWatch('drink_status', lifestyleForm)
+  const exerciseHabit = Form.useWatch('exercise_habit', lifestyleForm)
+
+  const inactiveMap = useMemo(
+    () => buildInactiveMap(
+      { smoking_status: smokingStatus, drink_status: drinkStatus, exercise_habit: exerciseHabit },
+      enumOptions,
+    ),
+    [smokingStatus, drinkStatus, exerciseHabit, enumOptions],
+  )
+
+  // 主字段落到「无/不」语义（含加载已有数据后）时，把无意义的派生字段清空
+  useEffect(() => {
+    inactiveDependentNames(inactiveMap).forEach((name) => {
+      // 已有值才清空，避免每次重渲染都写一次表单
+      if (lifestyleForm.getFieldValue(name) != null) lifestyleForm.setFieldValue(name, undefined)
+    })
+  }, [inactiveMap, lifestyleForm])
+
   const saveBasic = async () => {
     const values = await basicForm.validateFields()
     setSaving('basic')
@@ -110,9 +134,11 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
 
   const saveLifestyle = async () => {
     const values = await lifestyleForm.validateFields()
+    // 禁用字段可能仍带历史值：主字段为「无/不」时统一剔除，避免把无意义数据提交给后端
+    const payload = stripInactiveLifestyle<LifestyleRecord>(values, enumOptions)
     setSaving('lifestyle')
     try {
-      await healthArchiveApi.saveLifestyle({ ...values, member_id: Number(memberId) })
+      await healthArchiveApi.saveLifestyle({ ...payload, member_id: Number(memberId) })
       message.success('生活习惯已保存')
     } catch { /* 保留输入 */ } finally { setSaving(null) }
   }
@@ -130,7 +156,7 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
         extra={<Button type="primary" loading={saving === 'basic'} onClick={saveBasic}>保存主档案</Button>}
       >
         <Form form={basicForm} layout="vertical" className="archive-fields archive-fields--basic">
-          <Form.Item name="archive_no" label="档案编号"><Input placeholder="请输入档案编号" /></Form.Item>
+          {/* <Form.Item name="archive_no" label="档案编号"><Input placeholder="请输入档案编号" /></Form.Item> */}
           <Form.Item name="blood_type" label="血型">
             <Select {...selectProps} options={bloodTypeOptions} placeholder="请选择血型" />
           </Form.Item>
@@ -168,9 +194,26 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
             <div className="archive-fields archive-fields--lifestyle">
               <Form.Item name="activity_level" label="活动强度"><Select {...selectProps} options={enumOptions.activity_level} placeholder="请选择活动强度" /></Form.Item>
               <Form.Item name="exercise_habit" label="运动习惯"><Select {...selectProps} options={enumOptions.exercise_habit} placeholder="请选择运动习惯" /></Form.Item>
-              <Form.Item name="exercise_type" label="运动方式"><Input /></Form.Item>
-              <Form.Item name="exercise_freq" label="运动频率"><Select {...selectProps} options={enumOptions.exercise_freq} placeholder="请选择运动频率" /></Form.Item>
-              <Form.Item name="exercise_duration" label="运动时长"><Select {...selectProps} options={enumOptions.exercise_duration} placeholder="请选择运动时长" /></Form.Item>
+              <Form.Item name="exercise_type" label="运动方式">
+                <Input
+                  disabled={inactiveMap.exercise_type}
+                  placeholder={inactiveMap.exercise_type ? LIFESTYLE_LINK_HINTS.exercise_type : undefined}
+                />
+              </Form.Item>
+              <Form.Item name="exercise_freq" label="运动频率">
+                <Select
+                  {...selectProps} options={enumOptions.exercise_freq}
+                  disabled={inactiveMap.exercise_freq}
+                  placeholder={inactiveMap.exercise_freq ? LIFESTYLE_LINK_HINTS.exercise_freq : '请选择运动频率'}
+                />
+              </Form.Item>
+              <Form.Item name="exercise_duration" label="运动时长">
+                <Select
+                  {...selectProps} options={enumOptions.exercise_duration}
+                  disabled={inactiveMap.exercise_duration}
+                  placeholder={inactiveMap.exercise_duration ? LIFESTYLE_LINK_HINTS.exercise_duration : '请选择运动时长'}
+                />
+              </Form.Item>
             </div>
           </section>
           <section className="archive-form-section">
@@ -191,15 +234,32 @@ export function BasicPanel({ memberId, overview, loading = false, enumOptions = 
               <h4>吸烟情况</h4>
               <div className="archive-fields archive-fields--lifestyle">
                 <Form.Item name="smoking_status" label="吸烟状态"><Select {...selectProps} options={enumOptions.smoking_status} placeholder="请选择吸烟状态" /></Form.Item>
-                <Form.Item name="smoke_daily" label="每日吸烟量"><InputNumber precision={0} /></Form.Item>
-                <Form.Item name="smoke_years" label="吸烟年数"><InputNumber precision={0} /></Form.Item>
+                <Form.Item name="smoke_daily" label="每日吸烟量">
+                  <InputNumber
+                    precision={0}
+                    disabled={inactiveMap.smoke_daily}
+                    placeholder={inactiveMap.smoke_daily ? LIFESTYLE_LINK_HINTS.smoke_daily : undefined}
+                  />
+                </Form.Item>
+                <Form.Item name="smoke_years" label="吸烟年数">
+                  <InputNumber
+                    precision={0}
+                    disabled={inactiveMap.smoke_years}
+                    placeholder={inactiveMap.smoke_years ? LIFESTYLE_LINK_HINTS.smoke_years : undefined}
+                  />
+                </Form.Item>
               </div>
             </section>
             <section className="archive-form-section">
               <h4>饮酒情况</h4>
               <div className="archive-fields archive-fields--lifestyle">
                 <Form.Item name="drink_status" label="饮酒状态"><Select {...selectProps} options={enumOptions.drink_status} placeholder="请选择饮酒状态" /></Form.Item>
-                <Form.Item name="drink_type" label="饮酒类型"><Input /></Form.Item>
+                <Form.Item name="drink_type" label="饮酒类型">
+                  <Input
+                    disabled={inactiveMap.drink_type}
+                    placeholder={inactiveMap.drink_type ? LIFESTYLE_LINK_HINTS.drink_type : undefined}
+                  />
+                </Form.Item>
               </div>
             </section>
           </div>

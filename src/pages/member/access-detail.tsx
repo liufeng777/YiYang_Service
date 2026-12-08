@@ -220,14 +220,6 @@ export default function HealthAccessDetail() {
                 label: (<span><FileTextOutlined /> 健康方案</span>),
                 children: detail.status === 5 && detail.member_id ? (
                   <div className="mb-plan-tab">
-                    <div className="mb-plan-tab__actions">
-                      <Button
-                        size="small"
-                        onClick={() => navigate(`/health-record/${detail.member_id}?tab=plans`)}
-                      >
-                        查看健康档案的方案记录
-                      </Button>
-                    </div>
                     <HealthPlansPanel memberId={String(detail.member_id)} />
                   </div>
                 ) : (
