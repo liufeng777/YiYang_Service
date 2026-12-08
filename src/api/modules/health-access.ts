@@ -74,10 +74,11 @@ export interface HealthAccessOperateRecord {
 export interface HealthAccessItem extends ApiData {
   apply_code: string,
   created_at: number,
+  /** 需求描述（必填说明的补充文本，界面上作为「需求说明」展示） */
   demand_desc: string,
-  demand_tags: string[],
+  /** 需求标签：接口/列表可能返回字符串数组或 JSON 数组字符串，统一用 parseDemandTags 解析 */
+  demand_tags: string[] | string,
   followup_records: HealthAccessFollowupRecord[],
-  health_intent: string,
   id: number,
   institution_id: number,
   institution_name: string,
@@ -97,16 +98,61 @@ export interface HealthAccessItem extends ApiData {
   user_id: number
 }
 
+/** 健康服务接入创建/更新请求体（不再使用 health_intent，意向统一走 demand_tags + demand_desc）。 */
 export interface HealthAccessCreate extends ApiData {
   member_id: number
   institution_id?: number
   source_type?: number
+  /** 需求描述：补充说明，选填 */
   demand_desc?: string
+  /** 需求标签 JSON 数组字符串，如 ["高血压管理","糖尿病管理"]，由 stringifyDemandTags 生成 */
   demand_tags?: string
-  health_intent?: string
   /** 申请人相对会员的关系，默认 1（本人），取值见 MEMBER_RELATION_MAP */
   relation?: number
   remark?: string
+}
+
+/** 需求标签（需求标签）字典接口返回：兼容直接数组、JSON 数组字符串与 { tags, settings_key } 三种形态。 */
+export interface DemandTagsResult {
+  tags?: unknown
+  settings_key?: string
+}
+
+export function getHealthAccessDemandTags() {
+  return http.get<DemandTagsResult | string[] | string>('/v1/staff/health-accesses/demand-tags')
+}
+
+/**
+ * 统一解析需求标签：字典接口与接入记录的 demand_tags 都可能是数组、JSON 数组字符串，
+ * 或包了一层 { tags }。规整为去空、去重的字符串数组；非 JSON 的纯文本按单个标签处理。
+ */
+export function parseDemandTags(raw: unknown): string[] {
+  if (raw == null) return []
+  let value = raw
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text) return []
+    try {
+      value = JSON.parse(text)
+    } catch {
+      return [text]
+    }
+  }
+  if (Array.isArray(value)) {
+    const list = value.map((item) => String(item ?? '').trim()).filter(Boolean)
+    return Array.from(new Set(list))
+  }
+  if (typeof value === 'object') {
+    const tags = (value as DemandTagsResult).tags
+    return tags === value ? [] : parseDemandTags(tags)
+  }
+  return []
+}
+
+/** 提交前把选中标签序列化为 JSON 数组字符串；未选择时返回 undefined，不传该字段。 */
+export function stringifyDemandTags(tags?: string[] | null): string | undefined {
+  const list = parseDemandTags(tags ?? [])
+  return list.length ? JSON.stringify(list) : undefined
 }
 
 export function getHealthAccesses(params: PageParams & {

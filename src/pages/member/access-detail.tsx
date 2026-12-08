@@ -12,7 +12,7 @@ import SensitiveText from '@/components/SensitiveText'
 import Tag from '@/components/StatusTag'
 import { healthAccessApi } from '@/api'
 import {
-  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, memberRelationLabel,
+  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, memberRelationLabel, parseDemandTags,
   type HealthAccessFollowupRecord, type HealthAccessItem, type HealthAccessOperateRecord,
 } from '@/api/modules/health-access'
 import HealthPlansPanel from '@/pages/health-archive/Plan/plans-panel'
@@ -163,7 +163,6 @@ export default function HealthAccessDetail() {
                     {HEALTH_ACCESS_STATUS_MAP[detail.status] ?? `状态 ${detail.status}`}
                   </Tag>
                 </Descriptions.Item>
-                <Descriptions.Item label="健康意向">{detail.health_intent || '-'}</Descriptions.Item>
                 <Descriptions.Item label="会员姓名">
                   <SensitiveText type="name" value={detail.member_name} />
                 </Descriptions.Item>
@@ -176,15 +175,17 @@ export default function HealthAccessDetail() {
                 <Descriptions.Item label="来源">{formatSource(detail.source_type)}</Descriptions.Item>
                 <Descriptions.Item label="创建时间">{formatTime(detail.created_at)}</Descriptions.Item>
                 <Descriptions.Item label="需求标签">
-                  {detail.demand_tags?.length
-                    ? <Space wrap>{detail.demand_tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</Space>
-                    : '-'}
+                  {(() => {
+                    const tags = parseDemandTags(detail.demand_tags)
+                    return tags.length
+                      ? <Space wrap>{tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</Space>
+                      : '-'
+                  })()}
                 </Descriptions.Item>
                 <Descriptions.Item label="更新时间">{formatTime(detail.updated_at)}</Descriptions.Item>
                 <Descriptions.Item label="需求说明">
                   {detail.demand_desc || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label="备注" span={{ xs: 1, md: 2, xl: 3 }}>
+                </Descriptions.Item>                <Descriptions.Item label="备注" span={{ xs: 1, md: 2, xl: 3 }}>
                   {detail.remark || '-'}
                 </Descriptions.Item>
               </Descriptions>

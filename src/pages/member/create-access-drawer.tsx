@@ -1,9 +1,8 @@
 /**
  * 新增健康会员（线下登记）：POST /api/v1/staff/health-accesses
- * 1. 先按手机号 / 身份证号（兼容姓名、会员ID）筛查会员，拿到 member_id；
- * 2. 再填写健康管理意向与需求，提交后生成一条待医护管理员处理的接入申请。
- * 说明：建档侧「勾选申请健康会员」走 POST /api/v1/staff/members 的
- * apply_health_access + health_intent，与本抽屉互为两种接入入口。
+ * 1. 先按手机号 / 身份证号（兼容姓名）筛查会员，拿到 member_id；
+ * 2. 再勾选需求标签（需求标签多选，选项来自 demand-tags 字典）并补充需求描述，提交后生成一条待医护管理员处理的接入申请。
+ * 说明：建档侧「勾选申请健康会员」在建档成功后调用同一接入接口提交 demand_tags + demand_desc，与本抽屉互为两种接入入口。
  */
 import { useState } from 'react'
 import { Alert, App, Button, Drawer, Empty, Form, Input, Radio, Select, Spin, Tag } from 'antd'
@@ -13,13 +12,16 @@ import { healthAccessApi, memberApi } from '@/api'
 import type { MemberItem } from '@/api/modules/member'
 import type { HealthAccessItem } from '@/api/modules/health-access'
 import {
-  DEFAULT_MEMBER_RELATION, HEALTH_ACCESS_STATUS_MAP, MEMBER_RELATION_OPTIONS,
+  DEFAULT_MEMBER_RELATION, HEALTH_ACCESS_STATUS_MAP, MEMBER_RELATION_OPTIONS, stringifyDemandTags,
 } from '@/api/modules/health-access'
+import DemandTagPicker, { validateDemandIntent } from '@/components/DemandTagPicker'
 import { maskName, maskPhone } from '@/components/SensitiveText'
 
 interface CreateAccessFormValues {
   relation: number
-  health_intent: string
+  /** 需求标签（需求标签），来自字典接口的多选结果 */
+  demand_tags?: string[]
+  /** 需求描述：补充说明，选填 */
   demand_desc?: string
   remark?: string
 }
@@ -76,13 +78,14 @@ export function sortMembersByMatch(members: MemberItem[], keyword: string): Memb
   })
 }
 
-/** 组装接入申请请求体（source_type=1 线下登记，机构由后端默认取当前机构）。 */
+/** 组装接入申请请求体（source_type=1 线下登记，机构由后端默认取当前机构）。
+ *  需求标签走 demand_tags（JSON 数组字符串）+ demand_desc（补充说明），不再使用 health_intent。 */
 export function buildAccessCreatePayload(memberId: number, values: CreateAccessFormValues) {
   return {
     member_id: memberId,
     source_type: 1,
     relation: values.relation ?? DEFAULT_MEMBER_RELATION,
-    health_intent: values.health_intent.trim(),
+    demand_tags: stringifyDemandTags(values.demand_tags),
     demand_desc: values.demand_desc?.trim() || undefined,
     remark: values.remark?.trim() || undefined,
   }
@@ -209,7 +212,7 @@ export default function CreateAccessDrawer({ open, onClose, onCreated }: CreateA
       <Alert
         type="info"
         showIcon
-        title="输入会员完整姓名、手机号或身份证号（精确匹配）筛查出 member_id，选定会员后填写健康管理意向，提交即生成待医护管理员处理的接入申请。"
+        title="输入会员完整姓名、手机号或身份证号（精确匹配）筛查出 member_id，选定会员后勾选需求标签并补充需求描述，提交即生成待医护管理员处理的接入申请。"
         className="mb-access-drawer__notice"
       />
 
@@ -303,19 +306,31 @@ export default function CreateAccessDrawer({ open, onClose, onCreated }: CreateA
           <Select placeholder="请选择关系" options={MEMBER_RELATION_OPTIONS} />
         </Form.Item>
         <Form.Item
-          name="health_intent"
-          label="健康管理意向"
-          rules={[{ required: true, whitespace: true, message: '请填写健康管理意向' }]}
+          name="demand_tags"
+          label="需求标签（可多选）"
+          dependencies={['demand_desc']}
+          extra="勾选本次希望提供的健康管理方向；未列出的需求可在下方需求描述中补充"
+          rules={[
+            {
+              validator: (_rule, value?: string[]) => {
+                const error = validateDemandIntent({
+                  demand_tags: value,
+                  demand_desc: form.getFieldValue('demand_desc'),
+                })
+                return error ? Promise.reject(new Error(error)) : Promise.resolve()
+              },
+            },
+          ]}
         >
-          <Input.TextArea
-            rows={3}
-            maxLength={200}
-            showCount
-            placeholder="如：高血压、糖尿病日常管理，需健管师定期随访"
-          />
+          <DemandTagPicker disabled={submitting || !selected} />
         </Form.Item>
         <Form.Item name="demand_desc" label="需求描述">
-          <Input.TextArea rows={3} maxLength={500} showCount placeholder="记录会员的健康服务需求（选填）" />
+          <Input.TextArea
+            rows={3}
+            maxLength={500}
+            showCount
+            placeholder="补充说明会员的健康服务需求（选填，与上方意向至少填一项）"
+          />
         </Form.Item>
         <Form.Item name="remark" label="备注">
           <Input.TextArea rows={2} maxLength={200} showCount />

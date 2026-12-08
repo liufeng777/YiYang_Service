@@ -12,7 +12,8 @@ import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { healthAccessApi } from '@/api'
 import {
-  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, type HealthAccessItem,
+  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, parseDemandTags,
+  type HealthAccessItem,
 } from '@/api/modules/health-access'
 import { hasAnyPermission } from '@/router/menu'
 import { useUserStore } from '@/store/modules/user'
@@ -109,12 +110,15 @@ export default function MemberList() {
     { 
       title: '服务需求',
       key: 'demand',
-      render: (_: unknown, row: HealthAccessItem) => (
-        <div className='table-cell'>
-          <strong>{row.health_intent || '-'}</strong>
-          <span className='table-cell__span'>{row.apply_code}</span>
-        </div>
-      )  },
+      render: (_: unknown, row: HealthAccessItem) => {
+        const tags = parseDemandTags(row.demand_tags)
+        return (
+          <div className='table-cell'>
+            <strong>{tags.length ? tags.join('、') : (row.demand_desc || '-')}</strong>
+            <span className='table-cell__span'>{row.apply_code}</span>
+          </div>
+        )
+      }  },
     { 
       title: '健管师',
       dataIndex: 'staff_name',

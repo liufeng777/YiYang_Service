@@ -8444,7 +8444,7 @@
                   "type": "string"
               },
               "health_intent": {
-                  "description": "健康管理意向",
+                  "description": "需求标签",
                   "type": "string"
               },
               "institution_id": {
@@ -8795,7 +8795,7 @@
                   "type": "integer"
               },
               "health_intent": {
-                  "description": "健康管理意向（apply_health_access=true 时写入接入申请）",
+                  "description": "需求标签（apply_health_access=true 时写入接入申请）",
                   "type": "string"
               },
               "id_card": {

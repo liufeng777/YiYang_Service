@@ -1839,6 +1839,37 @@
               }
           }
       },
+      "/api/v1/staff/health-accesses/demand-tags": {
+          "get": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "建档/健康服务接入表单的「需求标签」可选项，数据源 system_settings.health_access_demand_tags（JSON 数组），与 app 端 /api/v1/app/health-access/demand-tags 同一份配置。\ntags 为按配置顺序的可选项数组；settings_key 为实际读取的配置键。",
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-健康服务"
+              ],
+              "summary": "需求标签（需求标签）多选项",
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  },
+                  "503": {
+                      "description": "Service Unavailable",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
       "/api/v1/staff/health-accesses/{id}": {
           "get": {
               "security": [
@@ -8444,7 +8475,7 @@
                   "type": "string"
               },
               "health_intent": {
-                  "description": "健康管理意向",
+                  "description": "需求标签",
                   "type": "string"
               },
               "institution_id": {
@@ -8795,7 +8826,7 @@
                   "type": "integer"
               },
               "health_intent": {
-                  "description": "健康管理意向（apply_health_access=true 时写入接入申请）",
+                  "description": "需求标签（apply_health_access=true 时写入接入申请）",
                   "type": "string"
               },
               "id_card": {

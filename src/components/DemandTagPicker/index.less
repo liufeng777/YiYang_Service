@@ -1,0 +1,30 @@
+/**
+ * 需求标签（需求标签）多选控件样式
+ * 变量与混入来自 src/styles/variables.less / mixins.less（自动注入）
+ */
+.demand-tag-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: @spacing-xs @spacing-lg;
+
+  .ant-checkbox-wrapper {
+    margin-inline-start: 0;
+    .text-body();
+    color: @color-text-primary;
+  }
+}
+
+.demand-tag-picker__loading {
+  display: flex;
+  align-items: center;
+  gap: @spacing-xs;
+  .text-auxiliary();
+  color: @color-text-secondary;
+}
+
+.demand-tag-picker__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: @spacing-xs;
+}

@@ -22,7 +22,7 @@ const FIELD_LABELS: Record<string, string> = {
   checkin_freq_type: '打卡频率类型', checkin_freq_value: '打卡频率值',
   intervention_id: '干预 ID', plan_id: '方案 ID', checkin_time: '打卡时间',
   completion_rate: '完成率', pass: '是否通过', reviewer_name: '审核人',
-  plan_type: '方案类型', health_intent: '健康管理意向', duration_days: '执行周期（天）',
+  plan_type: '方案类型', health_intent: '需求标签', duration_days: '执行周期（天）',
   review_remark: '最近审批意见', goal_code: '目标编码', goal_label: '目标名称',
   goal_basis: '目标依据', interv_code: '干预编码', interv_name: '干预名称',
   action_desc: '干预说明', interv_basis: '干预依据', field_type: '字段类型',

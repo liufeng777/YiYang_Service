@@ -83,7 +83,12 @@ export function getMemberList(params: MemberListParams) {
   return http.get<PageResult<MemberItem>>('/v1/staff/members', { ...params })
 }
 
-/** 建档请求体（对齐 staff.ReqStaffMemberCreate）。 */
+/**
+ * 建档请求体（对齐 staff.ReqStaffMemberCreate）。
+ * 说明：后端该接口仍支持 apply_health_access / health_intent，但前端已统一改为
+ * 「建档成功后再调用 POST /v1/staff/health-accesses 提交 demand_tags + demand_desc」，
+ * 因此这里不再声明 health_intent，避免误用旧的意向字段。
+ */
 export interface MemberCreatePayload {
   name: string
   gender: number
@@ -94,10 +99,8 @@ export interface MemberCreatePayload {
   emergency_phone?: string
   nursing_home_id?: number | null
   station_id?: number | null
-  /** 是否同时申请接入健康会员（true=同步建一条待处理的接入申请） */
+  /** 是否同时申请接入健康会员（后端在同一请求内追加接入申请；当前前端改走独立接入接口，不再使用） */
   apply_health_access?: boolean
-  /** 健康管理意向（apply_health_access=true 时写入接入申请） */
-  health_intent?: string
 }
 
 export function createMember(data: MemberCreatePayload) {
