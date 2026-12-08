@@ -1,8 +1,11 @@
-/** 新增健康档案：通过 POST /api/v1/staff/members 创建实名会员。 */
+/** 新增健康档案：通过 POST /api/v1/staff/members 创建实名会员。
+ *  底部勾选「申请健康会员」时，同一请求带 apply_health_access + health_intent，
+ *  由后端在建档的同时生成一条待处理的健康服务接入申请（见 staff.ReqStaffMemberCreate）。 */
 import { useState } from 'react'
-import { Alert, App, Button, DatePicker, Drawer, Form, Input, Select } from 'antd'
+import { Alert, App, Button, Checkbox, DatePicker, Drawer, Form, Input, Select } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { memberApi } from '@/api'
+import ArchiveConsentNotice from './consent-notice'
 import { isIdCardBirthdayMatched, isValidChineseIdCard } from './id-card'
 
 interface CreateMemberFormValues {
@@ -13,6 +16,12 @@ interface CreateMemberFormValues {
   id_card: string
   emergency_contact?: string
   emergency_phone?: string
+  /** 勾选后同步申请接入健康会员 */
+  apply_health_access?: boolean
+  /** 健康管理意向（申请接入时必填） */
+  health_intent?: string
+  /** 合规告知同意（仅前端校验，接口无对应字段） */
+  consent?: boolean
 }
 
 interface CreateMemberDrawerProps {
@@ -21,8 +30,14 @@ interface CreateMemberDrawerProps {
   onCreated: () => void
 }
 
-/** 统一清理输入并只提交接口支持的字段。 */
+/**
+ * 统一清理输入并只提交接口支持的字段。
+ * 仅在勾选「申请健康会员」时才附加 apply_health_access / health_intent，
+ * 避免未勾选时改变既有建档请求体。
+ */
 export function toCreateMemberPayload(values: CreateMemberFormValues) {
+  const applyHealthAccess = Boolean(values.apply_health_access)
+  const healthIntent = values.health_intent?.trim()
   return {
     name: values.name.trim(),
     gender: values.gender,
@@ -31,6 +46,9 @@ export function toCreateMemberPayload(values: CreateMemberFormValues) {
     id_card: values.id_card.trim().toUpperCase(),
     emergency_contact: values.emergency_contact?.trim() || undefined,
     emergency_phone: values.emergency_phone?.trim() || undefined,
+    ...(applyHealthAccess
+      ? { apply_health_access: true, health_intent: healthIntent || undefined }
+      : {}),
   }
 }
 
@@ -38,6 +56,8 @@ export default function CreateMemberDrawer({ open, onClose, onCreated }: CreateM
   const { message } = App.useApp()
   const [form] = Form.useForm<CreateMemberFormValues>()
   const [submitting, setSubmitting] = useState(false)
+  /** 勾选「申请健康会员」后才要求填写管理意向 */
+  const applyHealthAccess = Form.useWatch('apply_health_access', form)
 
   const validateIdCard = (_rule: unknown, value?: string) => {
     if (!value) return Promise.resolve()
@@ -73,7 +93,18 @@ export default function CreateMemberDrawer({ open, onClose, onCreated }: CreateM
     setSubmitting(true)
     try {
       const created = await memberApi.createMember(toCreateMemberPayload(values))
-      message.success(`健康档案创建成功，会员 ID：${created.id}`)
+      if (values.apply_health_access && created.health_access_warning) {
+        /* 建档成功但接入申请失败：后端「尽力而为」，需提示工作人员到健康会员列表手动登记 */
+        message.warning(
+          `健康档案创建成功（会员 ID：${created.id}），但健康会员接入申请未提交：${created.health_access_warning}`,
+        )
+      } else {
+        message.success(
+          values.apply_health_access
+            ? `健康档案创建成功，已同步提交健康会员接入申请（会员 ID：${created.id}）`
+            : `健康档案创建成功，会员 ID：${created.id}`,
+        )
+      }
       form.resetFields()
       onCreated()
     } catch {
@@ -112,6 +143,7 @@ export default function CreateMemberDrawer({ open, onClose, onCreated }: CreateM
         layout="vertical"
         requiredMark
         disabled={submitting}
+        scrollToFirstError
         onFinish={submit}
       >
         <div className="archive-create-form__grid">
@@ -180,6 +212,34 @@ export default function CreateMemberDrawer({ open, onClose, onCreated }: CreateM
             <Input placeholder="请输入紧急联系电话（选填）" maxLength={11} />
           </Form.Item>
         </div>
+
+        {/* 建档同时申请接入健康会员：后端在同一请求内创建待处理的接入申请 */}
+        <div className="archive-create-form__apply">
+          <Form.Item name="apply_health_access" valuePropName="checked">
+            <Checkbox>同时申请接入「健康会员」，交由医护管理员分配健管师</Checkbox>
+          </Form.Item>
+          <div className="archive-create-form__apply-hint">
+            勾选后提交将同时创建档案与健康服务接入申请，可在「健康会员」列表查看接入状态。
+          </div>
+          {applyHealthAccess && (
+            <Form.Item
+              name="health_intent"
+              label="健康管理意向"
+              className="archive-create-form__apply-intent"
+              rules={[{ required: true, whitespace: true, message: '请填写健康管理意向' }]}
+            >
+              <Input.TextArea
+                rows={3}
+                maxLength={200}
+                showCount
+                placeholder="请填写管理意向，如：高血压、糖尿病日常管理，需健管师定期随访"
+              />
+            </Form.Item>
+          )}
+        </div>
+
+        {/* 合规告知：必须勾选同意才能建档（接口无同意字段，仅前端阻断） */}
+        <ArchiveConsentNotice />
       </Form>
     </Drawer>
   )

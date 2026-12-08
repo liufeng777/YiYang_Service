@@ -119,7 +119,7 @@ export default function FollowupCreate() {
                 labelInValue
                 loading={memberLoading}
                 onSearch={loadMembers}
-                placeholder="输入姓名或手机号搜索会员"
+                placeholder="输入完整姓名 / 手机号 / 身份证号"
                 options={members.map((member) => ({
                   value: member.id,
                   label: `${maskName(member.name)} · ${member.phone ? maskPhone(member.phone) : `ID ${member.id}`}`,

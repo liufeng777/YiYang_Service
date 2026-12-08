@@ -107,7 +107,7 @@ export default function AssessList() {
     >
       <Card variant="borderless" className="filter-bar">
         <Input
-          placeholder="输入姓名 / 手机号查询会员"
+          placeholder="输入完整姓名 / 手机号 / 身份证号查询会员"
           value={keyword}
           onChange={(event) => setKeyword(event.target.value.trim())}
           onPressEnter={() => searchMembers(keyword)}

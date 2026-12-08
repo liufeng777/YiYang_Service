@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Typography } from 'antd'
 import { healthAccessApi, staffApi } from '@/api'
 import type { HealthAccessItem } from '@/api/modules/health-access'
+import { DEFAULT_MEMBER_RELATION, MEMBER_RELATION_OPTIONS } from '@/api/modules/health-access'
 import type { StaffItem } from '@/api/modules/staff'
 
 type ActionType = 'assign' | 'confirm' | 'followup' | 'reject' | 'transfer'
@@ -129,7 +130,7 @@ export default function AccessActions({ detail, onSuccess }: AccessActionsProps)
             layout="vertical"
             preserve={false}
             initialValues={{
-              relation: detail.relation || 1,
+              relation: detail.relation || DEFAULT_MEMBER_RELATION,
               staff_id: detail.staff_id || undefined,
               institution_id: detail.institution_id || undefined,
             }}
@@ -149,8 +150,11 @@ export default function AccessActions({ detail, onSuccess }: AccessActionsProps)
               </Form.Item>
             )}
             {action === 'confirm' && (
-              <Form.Item name="relation" label="关系类型">
-                <InputNumber min={1} precision={0} placeholder="请输入关系类型" />
+              <Form.Item name="relation" label="申请人与会员关系">
+                <Select
+                  placeholder="请选择关系"
+                  options={MEMBER_RELATION_OPTIONS}
+                />
               </Form.Item>
             )}
             {action === 'followup' && (

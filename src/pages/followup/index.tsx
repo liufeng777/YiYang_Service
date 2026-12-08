@@ -221,7 +221,7 @@ export default function FollowupList() {
           <Select
             className="fu-filter-bar__member"
             showSearch filterOption={false} labelInValue allowClear
-            placeholder="全部服务对象"
+            placeholder="服务对象（完整姓名 / 手机号 / 身份证号）"
             value={memberFilter}
             loading={memberLoading}
             onSearch={loadMembers}

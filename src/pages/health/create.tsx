@@ -83,7 +83,7 @@ export default function HealthRecordCreate() {
   /** 查询是否已有会员 / 档案（命中则提示并带入基础信息） */
   const onQuery = async () => {
     if (!keyword) {
-      message.warning('请输入手机号 / 会员ID / 姓名')
+      message.warning('请输入完整的姓名、手机号或身份证号')
       return
     }
     setQuerying(true)
@@ -180,12 +180,12 @@ export default function HealthRecordCreate() {
             {/* 1. 关联实名会员 */}
             <div className="hr-create__section-title">1. 关联实名会员</div>
             <div className="hr-create__section-desc">
-              支持手机号、会员ID或姓名查询；仅实名会员可建立健康档案
+              支持完整姓名、手机号或身份证号精确查询；仅实名会员可建立健康档案
             </div>
             <div className="hr-create__field-label">会员查询</div>
             <div className="hr-create__query">
               <Input
-                placeholder="手机号 / 会员ID / 姓名"
+                placeholder="完整姓名 / 手机号 / 身份证号"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value.trim())}
                 onPressEnter={onQuery}

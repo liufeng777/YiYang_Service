@@ -82,6 +82,7 @@ export default function AssessCreate() {
             <Select
               showSearch
               optionFilterProp="label"
+              placeholder="输入完整姓名 / 手机号 / 身份证号"
               loading={loading}
               onSearch={loadMembers}
               options={members.map((member) => ({

@@ -10,8 +10,9 @@ interface MemberSelectProps {
   placeholder?: string
 }
 
-/** 从当前机构健康会员中远程搜索并选择，提交时使用会员 ID。 */
-export default function MemberSelect({ value, onChange, placeholder = '输入姓名或手机号搜索健康会员' }: MemberSelectProps) {
+/** 从当前机构健康会员中远程搜索并选择，提交时使用会员 ID。
+ *  接口 keyword 为精确匹配（姓名 / 手机号 / 身份证号完全相等），不做模糊搜索。 */
+export default function MemberSelect({ value, onChange, placeholder = '输入完整姓名 / 手机号 / 身份证号' }: MemberSelectProps) {
   const [members, setMembers] = useState<MemberItem[]>([])
   const [selected, setSelected] = useState<MemberItem>()
   const [loading, setLoading] = useState(false)
@@ -54,7 +55,7 @@ export default function MemberSelect({ value, onChange, placeholder = '输入姓
       loading={loading}
       onSearch={loadMembers}
       placeholder={placeholder}
-      notFoundContent={loading ? '正在查询会员' : '暂无匹配会员'}
+      notFoundContent={loading ? '正在查询会员' : '未匹配到会员，请输入完整姓名 / 手机号 / 身份证号'}
       onChange={(nextValue?: number) => {
         const member = options.find((item) => item.id === nextValue)
         setSelected(member)

@@ -11,6 +11,34 @@ export const HEALTH_ACCESS_STATUS_COLOR_MAP: Record<number, string> = {
   0: 'gray', 1: 'orange', 2: 'red', 3: 'blue', 4: 'red', 5: 'green',
 }
 
+/**
+ * 会员关系枚举（user 相对 member，对齐后端 UserMemberRelation* 常量，值域 1~7、9）。
+ * 反向语义：2 子女 ↔ 父母、5 孙辈 ↔ 祖辈、6 父母 ↔ 子女、7 祖辈 ↔ 孙辈。
+ */
+export const MEMBER_RELATION_MAP: Record<number, string> = {
+  1: '本人',
+  2: '子女',
+  3: '配偶',
+  4: '兄弟姐妹',
+  5: '孙辈',
+  6: '父母',
+  7: '祖辈',
+  9: '其他',
+}
+
+/** 关系下拉选项（数字键升序，9 其他排最后）。 */
+export const MEMBER_RELATION_OPTIONS = Object.entries(MEMBER_RELATION_MAP)
+  .map(([value, label]) => ({ value: Number(value), label }))
+
+/** 关系默认值：本人（后端 relation 默认 1）。 */
+export const DEFAULT_MEMBER_RELATION = 1
+
+/** 关系文案；未知值回退为「关系 N」，空值回退为空串由调用方决定占位。 */
+export function memberRelationLabel(value?: number | null): string {
+  if (value == null) return ''
+  return MEMBER_RELATION_MAP[value] ?? `关系 ${value}`
+}
+
 /** 随访记录：谁在什么时间跟进了什么内容。 */
 export interface HealthAccessFollowupRecord {
   content?: string
@@ -21,13 +49,26 @@ export interface HealthAccessFollowupRecord {
   operator_role?: string; // Admin / Doctor / HealthMgr / Caregiver
 }
 
-/** 操作记录：一次状态流转的动作名称、人员与说明。 */
+/** 操作记录：一次状态流转的动作、执行人与备注（对齐最新接口的 action / action_name / operator_xxx / time）。 */
 export interface HealthAccessOperateRecord {
-  action: string,
-  content: string,
-  created_at: number,
-  op_name: string, // 操作名称
-  operator: string // 操作人员名称
+  /** 动作编码，如 admin_create / admin_assign / staff_confirm */
+  action: string
+  /** 动作名称（中文），如「管理员登记」「分配健管师」「健管师确认」 */
+  action_name?: string
+  operator_id: number
+  /** 执行人姓名 */
+  operator_name?: string
+  /** 执行人岗位码：Admin / Doctor / HealthMgr / Caregiver */
+  operator_role?: string
+  /** 备注 / 说明 */
+  remark?: string
+  /** 操作时间（UTC 秒） */
+  time?: number
+  /* ---- 以下为历史字段，新接口不再返回，仅作兼容兜底 ---- */
+  content?: string
+  created_at?: number
+  op_name?: string
+  operator?: string
 }
 
 export interface HealthAccessItem extends ApiData {
@@ -45,6 +86,7 @@ export interface HealthAccessItem extends ApiData {
   member_name: string,
   mobile: string,
   operate_records: HealthAccessOperateRecord[],
+  /** 申请人相对会员的关系，取值见 MEMBER_RELATION_MAP（1 本人 … 7 祖辈、9 其他） */
   relation: number,
   remark: string,
   source_type: number,
@@ -62,6 +104,7 @@ export interface HealthAccessCreate extends ApiData {
   demand_desc?: string
   demand_tags?: string
   health_intent?: string
+  /** 申请人相对会员的关系，默认 1（本人），取值见 MEMBER_RELATION_MAP */
   relation?: number
   remark?: string
 }
@@ -71,6 +114,8 @@ export function getHealthAccesses(params: PageParams & {
   source_type?: number
   key?: string
   days?: number
+  /** 指定会员ID：逗号分隔（1,2,3）或 JSON 数组（[1,2,3]），非空时只返回这些会员的接入信息 */
+  member_ids?: string
 }) {
   return http.get<PageResult<HealthAccessItem>>('/v1/staff/health-accesses', { ...params })
 }
@@ -87,10 +132,10 @@ export function assignHealthAccess(id: Id, data: { staff_id: number }) {
   return http.post<ApiData>(`/v1/staff/health-accesses/${id}/assign`, data)
 }
 
+/** 确认接入：relation 为申请人相对会员的关系（见 MEMBER_RELATION_MAP），不传由后端默认 1。 */
 export function confirmHealthAccess(id: Id, data: { relation?: number } = {}) {
   return http.post<ApiData>(`/v1/staff/health-accesses/${id}/confirm`, data)
 }
-
 export function followupHealthAccess(id: Id, data: { content: string }) {
   return http.post<ApiData>(`/v1/staff/health-accesses/${id}/followup`, data)
 }

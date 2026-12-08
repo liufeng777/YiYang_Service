@@ -1,10 +1,11 @@
 /**
  * 健康档案 - 档案列表（设计稿：V2-01 健康档案列表.png）
- * 已对接 GET /api/v1/staff/members（服务端分页，支持 keyword / risk_level 筛选）
+ * 已对接 GET /api/v1/staff/members（服务端分页）：keyword 精确匹配姓名 / 手机号 / 身份证号，
+ * risk_level 等筛选参数已随接口下线移除
  * 接口未覆盖的列（最新健康指标/完整度/同步状态/下次任务）以「-」占位，待后端补充字段
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Avatar, Button, Card, Dropdown, Input, Select, Table } from 'antd'
+import { Avatar, Button, Card, Dropdown, Input, Table } from 'antd'
 import { MoreOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
@@ -25,8 +26,7 @@ export default function HealthRecordList() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [keyword, setKeyword] = useState(searchParams.get('keyword') ?? '')
-  const [risk, setRisk] = useState<number>()
-  const [applied, setApplied] = useState<{ keyword: string; risk?: number }>({
+  const [applied, setApplied] = useState<{ keyword: string }>({
     keyword: searchParams.get('keyword') ?? '',
   })
   const [list, setList] = useState<MemberItem[]>([])
@@ -42,7 +42,6 @@ export default function HealthRecordList() {
         page,
         page_size: pageSize,
         keyword: applied.keyword || undefined,
-        risk_level: applied.risk,
       })
       setList(res.list)
       setTotal(res.total)
@@ -58,13 +57,12 @@ export default function HealthRecordList() {
   }, [fetchList])
 
   const applyFilters = () => {
-    setApplied({ keyword, risk })
+    setApplied({ keyword })
     setPage(1)
   }
 
   const onReset = () => {
     setKeyword('')
-    setRisk(undefined)
     setApplied({ keyword: '' })
     setPage(1)
   }
@@ -201,20 +199,10 @@ export default function HealthRecordList() {
         {/* 筛选卡 */}
         <Card variant="borderless" className="filter-bar">
           <Input
-            placeholder="搜索手机号、会员ID或姓名"
+            placeholder="完整姓名 / 手机号 / 身份证号（精确匹配）"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value.trim())}
             onPressEnter={applyFilters}
-            allowClear
-          />
-          <Select
-            placeholder="全部风险"
-            value={risk}
-            onChange={(v) => setRisk(v)}
-            options={Object.entries(RISK_LEVEL_MAP).map(([value, label]) => ({
-              value: Number(value),
-              label,
-            }))}
             allowClear
           />
           <Button onClick={onReset}>重置</Button>

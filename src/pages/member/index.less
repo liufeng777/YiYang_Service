@@ -88,7 +88,6 @@
 .mb-row__name {
   .text-body-medium();
 }
-
 .mb-row__sub {
   .text-auxiliary();
 }
@@ -268,3 +267,152 @@
     margin-bottom: @spacing-sm;
   }
 }
+
+/* ===== 新增健康会员（线下登记）抽屉：筛查会员 → 提交接入申请 ===== */
+.mb-access-drawer {
+  &__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: @spacing-sm;
+  }
+
+  &__notice {
+    margin-bottom: @spacing-md;
+  }
+
+  &__step {
+    .text-title-card();
+    margin: @spacing-lg 0 @spacing-sm;
+  }
+
+  &__query {
+    display: flex;
+    gap: @spacing-sm;
+
+    .ant-input-affix-wrapper {
+      flex: 1 1 auto;
+    }
+  }
+
+  &__hint {
+    margin-top: @spacing-2xs;
+    .text-auxiliary();
+    color: @color-text-secondary;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: @spacing-xs;
+    width: 100%;
+    margin-top: @spacing-sm;
+  }
+
+  /* 选中态用主色描边 + 浅底，替代 antd 默认的单选点提示 */
+  &__item {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    margin: 0;
+    padding: @spacing-xs @spacing-sm;
+    border: 1px solid @color-border;
+    border-radius: @radius-sm;
+    background: @color-bg-card;
+
+    > span:last-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    &.ant-radio-wrapper-checked {
+      border-color: @color-primary;
+      background: @color-primary-light;
+    }
+  }
+
+  &__item-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: @spacing-2xs @spacing-xs;
+  }
+
+  &__item-name {
+    .text-body-medium();
+    color: @color-text-primary;
+  }
+
+  &__item-meta {
+    .text-auxiliary();
+    color: @color-text-secondary;
+  }
+
+  &__item-id {
+    margin-top: @spacing-2xs;
+    .text-auxiliary();
+    color: @color-primary;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__empty {
+    padding: @spacing-xl 0;
+  }
+
+  &__selected {
+    margin-bottom: @spacing-sm;
+    padding: @spacing-2xs @spacing-sm;
+    background: @color-primary-light;
+    border-radius: @radius-xs;
+    .text-auxiliary();
+    color: @color-primary-dark;
+  }
+
+  &__existing {
+    margin-top: @spacing-md;
+  }
+}
+
+/* ===== 健康会员详情：操作记录时间轴（第一行 时间 + 操作人 + 角色，第二行 动作名称） ===== */
+.mb-operate-timeline {
+  padding-top: @spacing-2xs;
+
+  .ant-timeline-item {
+    padding-bottom: @spacing-md;
+  }
+
+  .ant-timeline-item:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.mb-operate-timeline__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: @spacing-2xs @spacing-xs;
+}
+
+.mb-operate-timeline__time {
+  .text-auxiliary();
+  color: @color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-operate-timeline__operator {
+  .text-label();
+  color: @color-text-primary;
+}
+
+.mb-operate-timeline__action {
+  margin-top: @spacing-2xs;
+  .text-body-medium();
+  color: @color-text-primary;
+}
+
+.mb-operate-timeline__remark {
+  margin-top: @spacing-2xs;
+  .text-auxiliary();
+  color: @color-text-secondary;
+  .ellipsis-multi(2);
+}
+

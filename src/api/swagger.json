@@ -3920,26 +3920,8 @@
               "parameters": [
                   {
                       "type": "string",
-                      "description": "关键字",
+                      "description": "关键字：精确匹配姓名/手机号/身份证号（三者之一完全相等）",
                       "name": "keyword",
-                      "in": "query"
-                  },
-                  {
-                      "type": "integer",
-                      "description": "风险等级",
-                      "name": "risk_level",
-                      "in": "query"
-                  },
-                  {
-                      "type": "integer",
-                      "description": "照护等级",
-                      "name": "care_level",
-                      "in": "query"
-                  },
-                  {
-                      "type": "integer",
-                      "description": "机构ID",
-                      "name": "institution_id",
                       "in": "query"
                   },
                   {
@@ -3970,7 +3952,7 @@
                       "BearerAuth": []
                   }
               ],
-              "description": "创建健康对象。姓名、手机号、身份证号三要素必填并做实名核验，核验不通过拒绝建档；核验通过置已实名。",
+              "description": "创建健康对象。姓名、手机号、身份证号三要素必填并做实名核验，核验不通过拒绝建档；核验通过置已实名。\napply_health_access=true 时在同一请求内追加一条健康服务接入申请（来源=线下登记，状态=待管理员分配），\n并写入 health_intent；接入申请为「尽力而为」，失败不阻断建档，告警见返回体 health_access_warning。",
               "consumes": [
                   "application/json"
               ],
@@ -3983,12 +3965,12 @@
               "summary": "建档（创建健康对象）",
               "parameters": [
                   {
-                      "description": "会员档案",
+                      "description": "会员档案 + 接入申请选项",
                       "name": "body",
                       "in": "body",
                       "required": true,
                       "schema": {
-                          "type": "object"
+                          "$ref": "#/definitions/staff.ReqStaffMemberCreate"
                       }
                   }
               ],
@@ -8717,8 +8699,12 @@
                   "description": "跟进内容，必填",
                   "type": "string"
               },
+              "followup_time": {
+                  "description": "本次跟进时间（UTC 秒），选填；不传则用服务端当前时间",
+                  "type": "integer"
+              },
               "followup_type": {
-                  "description": "跟进方式，选填：1-语音 2-文字 3-视频 4-在店 5-上门（models.LeanFollowupAction*）",
+                  "description": "跟进方式，选填：1-电话沟通 2-线上沟通 3-到院/到站接待 4-上门拜访 5-其他（models.LeanFollowupAction*）",
                   "type": "integer"
               }
           }
@@ -8780,6 +8766,67 @@
                   "items": {
                       "type": "integer"
                   }
+              }
+          }
+      },
+      "staff.ReqStaffMemberCreate": {
+          "type": "object",
+          "properties": {
+              "address": {
+                  "type": "string"
+              },
+              "apply_health_access": {
+                  "description": "是否同时申请接入健康会员（true=建一条接入申请，待医护管理员处理）",
+                  "type": "boolean"
+              },
+              "avatar_url": {
+                  "type": "string"
+              },
+              "birthday": {
+                  "type": "string"
+              },
+              "emergency_contact": {
+                  "type": "string"
+              },
+              "emergency_phone": {
+                  "type": "string"
+              },
+              "gender": {
+                  "type": "integer"
+              },
+              "health_intent": {
+                  "description": "健康管理意向（apply_health_access=true 时写入接入申请）",
+                  "type": "string"
+              },
+              "id_card": {
+                  "type": "string"
+              },
+              "level_id": {
+                  "type": "integer"
+              },
+              "member_id": {
+                  "type": "integer"
+              },
+              "name": {
+                  "type": "string"
+              },
+              "operator_name": {
+                  "type": "string"
+              },
+              "phone": {
+                  "type": "string"
+              },
+              "referral_code": {
+                  "type": "string"
+              },
+              "source": {
+                  "type": "integer"
+              },
+              "status": {
+                  "type": "integer"
+              },
+              "user_id": {
+                  "type": "integer"
               }
           }
       },

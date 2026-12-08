@@ -12,6 +12,7 @@ import FormDrawer from '@/components/FormDrawer'
 import type {
   ArchiveEnumOption, ArchiveEnumOptions, HealthArchiveOverview, LifestyleRecord,
 } from '@/api/modules/health-archive'
+import { MEMBER_RELATION_MAP, MEMBER_RELATION_OPTIONS } from '@/api/modules/health-access'
 import type { ArchiveData } from './Plan/shared'
 import { toDayjs } from './Plan/shared'
 import { archiveEnumColor, archiveEnumLabel } from './archive-enums'
@@ -39,6 +40,15 @@ const LIFESTYLE_ENUM_FIELDS = [
   'exercise_duration', 'sleep_quality', 'sleep_medication', 'smoking_status',
   'drink_status', 'vision_status', 'hearing_status', 'oral_status', 'mental_status',
 ] as const
+
+/** 关系字段：后端枚举字典未返回时回落到会员关系枚举（1 本人 … 7 祖辈、9 其他）。 */
+function relationOptions(
+  fieldName: string,
+  enumOptions: ArchiveEnumOptions,
+): ArchiveEnumOption[] | undefined {
+  if (enumOptions[fieldName]?.length) return enumOptions[fieldName]
+  return fieldName === 'relation' ? MEMBER_RELATION_OPTIONS : undefined
+}
 
 /** 数值型健康指标的范围校验：留空跳过，非数字或超出范围给出提示。 */
 function measureRules({ min, max, unit }: { min: number; max: number; unit: string }) {
@@ -462,8 +472,11 @@ function RecordTable({ memberId, kind, enumOptions = {} }: { memberId: string; k
         if (field.render) return field.render(record)
         const value = record[field.name]
         if (field.type === 'date') return formatDateTime(Number(value) * 1000)
-        const label = archiveEnumLabel(enumOptions, field.name, value)
-        if (label !== '-' && enumOptions[field.name]?.length) {
+        const fallbackRelation = field.name === 'relation' && !enumOptions.relation?.length
+          ? MEMBER_RELATION_MAP[Number(value)]
+          : undefined
+        const label = fallbackRelation ?? archiveEnumLabel(enumOptions, field.name, value)
+        if (label !== '-' && (enumOptions[field.name]?.length || fallbackRelation)) {
           return <Tag color={archiveEnumColor(field.name, value, label)}>{label}</Tag>
         }
         return label
@@ -499,24 +512,27 @@ function RecordTable({ memberId, kind, enumOptions = {} }: { memberId: string; k
         open={open} onClose={() => setOpen(false)} onSubmit={save} confirmLoading={saving}
       >
         <Form form={form} layout="vertical">
-          {config.fields.map((field) => (
-            <Form.Item
-              key={field.name} name={field.name} label={field.label}
-              rules={field.required ? [{ required: true, whitespace: true, message: `请填写${field.label}` }] : undefined}
-            >
-              {field.type === 'radio' ? (
-                <Radio.Group options={[{ value: 0, label: '否' }, { value: 1, label: '是' }]} />
-              ) : field.type === 'number' && enumOptions[field.name]?.length ? (
-                <Select
-                  allowClear showSearch optionFilterProp="label"
-                  options={enumOptions[field.name]} placeholder={`请选择${field.label}`}
-                />
-              ) : field.type === 'number' ? <InputNumber precision={0} className="archive-full-width" />
-                : field.type === 'date' ? <DatePicker className="archive-full-width" />
-                  : field.type === 'textarea' ? <Input.TextArea rows={3} />
-                    : <Input />}
-            </Form.Item>
-          ))}
+          {config.fields.map((field) => {
+            const options = relationOptions(field.name, enumOptions)
+            return (
+              <Form.Item
+                key={field.name} name={field.name} label={field.label}
+                rules={field.required ? [{ required: true, whitespace: true, message: `请填写${field.label}` }] : undefined}
+              >
+                {field.type === 'radio' ? (
+                  <Radio.Group options={[{ value: 0, label: '否' }, { value: 1, label: '是' }]} />
+                ) : field.type === 'number' && options?.length ? (
+                  <Select
+                    allowClear showSearch optionFilterProp="label"
+                    options={options} placeholder={`请选择${field.label}`}
+                  />
+                ) : field.type === 'number' ? <InputNumber precision={0} className="archive-full-width" />
+                  : field.type === 'date' ? <DatePicker className="archive-full-width" />
+                    : field.type === 'textarea' ? <Input.TextArea rows={3} />
+                      : <Input />}
+              </Form.Item>
+            )
+          })}
         </Form>
       </FormDrawer>
     </Card>

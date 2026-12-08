@@ -1,19 +1,19 @@
 /**
  * 健康会员接入详情
  * 展示申请、需求、随访与操作记录，并承载健康服务接入处理操作。
- * 随访 / 操作记录按时间倒序紧凑渲染：操作人、角色与时间一行要点，内容最多两行并悬停看全文。
+ * 随访按时间倒序紧凑渲染；操作记录用时间轴展示：第一行时间 + 操作人 + 角色，第二行动作名称。
  */
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeftOutlined, FileTextOutlined, ProfileOutlined } from '@ant-design/icons'
-import { Button, Card, Descriptions, Empty, Space, Spin, Tabs } from 'antd'
+import { Button, Card, Descriptions, Empty, Space, Spin, Tabs, Timeline } from 'antd'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import Tag from '@/components/StatusTag'
 import { healthAccessApi } from '@/api'
 import {
-  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP,
-  type HealthAccessFollowupRecord, type HealthAccessItem,
+  HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, memberRelationLabel,
+  type HealthAccessFollowupRecord, type HealthAccessItem, type HealthAccessOperateRecord,
 } from '@/api/modules/health-access'
 import HealthPlansPanel from '@/pages/health-archive/Plan/plans-panel'
 import { formatDateTime } from '@/utils'
@@ -35,6 +35,14 @@ const ROLE_TONE: Record<string, string> = {
   Caregiver: 'teal',
 }
 
+/** 时间轴节点色：Timeline 仅支持预设色（blue/red/green/gray）或色值，按岗位给基础区分。 */
+const ROLE_TIMELINE_COLOR: Record<string, string> = {
+  Admin: 'blue',
+  Doctor: 'green',
+  HealthMgr: 'blue',
+  Caregiver: 'gray',
+}
+
 function formatTime(value?: number) {
   return value ? formatDateTime(value * 1000) : '-'
 }
@@ -51,6 +59,26 @@ function formatSource(value?: number) {
 
 function followupTime(record: HealthAccessFollowupRecord) {
   return formatTime(record.time)
+}
+
+/** 操作时间：新接口 time（UTC 秒），历史数据回退 created_at。 */
+export function operateTimeOf(record: HealthAccessOperateRecord) {
+  return record.time ?? record.created_at ?? 0
+}
+
+/** 操作动作名：优先 action_name，其次历史 op_name / action 编码。 */
+export function operateActionText(record: HealthAccessOperateRecord) {
+  return record.action_name || record.op_name || record.action || '操作'
+}
+
+/** 操作说明：新接口 remark，历史数据 content。 */
+export function operateRemark(record: HealthAccessOperateRecord) {
+  return record.remark || record.content || ''
+}
+
+/** 操作人：新接口 operator_name，历史数据 operator。 */
+export function operateOperator(record: HealthAccessOperateRecord) {
+  return record.operator_name || record.operator || ''
 }
 
 export default function HealthAccessDetail() {
@@ -91,8 +119,9 @@ export default function HealthAccessDetail() {
     () => [...(detail?.followup_records ?? [])].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)),
     [detail?.followup_records],
   )
+  /* 操作时间以新字段 time 为准，历史数据回退 created_at */
   const operateRecords = useMemo(
-    () => [...(detail?.operate_records ?? [])].sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)),
+    () => [...(detail?.operate_records ?? [])].sort((a, b) => operateTimeOf(b) - operateTimeOf(a)),
     [detail?.operate_records],
   )
 
@@ -141,7 +170,7 @@ export default function HealthAccessDetail() {
                 <Descriptions.Item label="联系电话">
                   <SensitiveText type="phone" value={detail.mobile} />
                 </Descriptions.Item>
-                {/* <Descriptions.Item label="关系类型">{detail.relation ?? '-'}</Descriptions.Item> */}
+                <Descriptions.Item label="关系类型">{memberRelationLabel(detail.relation) || '-'}</Descriptions.Item>
                 <Descriptions.Item label="所属机构">{detail.institution_name || '-'}</Descriptions.Item>
                 <Descriptions.Item label="健管师">{detail.staff_name || '-'}</Descriptions.Item>
                 <Descriptions.Item label="来源">{formatSource(detail.source_type)}</Descriptions.Item>
@@ -191,24 +220,37 @@ export default function HealthAccessDetail() {
                 extra={<span className="mb-card__count">{operateRecords.length} 条</span>}
               >
                 {operateRecords.length ? (
-                  <ul className="mb-records">
-                    {operateRecords.map((record, index) => (
-                      <li className="mb-record" key={`${record.created_at}-${index}`}>
-                        <div className="mb-record__head">
-                          <Tag color="blue" title={record.action || undefined}>
-                            {record.op_name || record.action || '操作'}
-                          </Tag>
-                          <span className="mb-record__operator">
-                            <SensitiveText plain type="name" value={record.operator} />
-                          </span>
-                          <span className="mb-record__time">{formatTime(record.created_at)}</span>
-                        </div>
-                        {record.content && (
-                          <p className="mb-record__content" title={record.content}>{record.content}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                  <Timeline
+                    className="mb-operate-timeline"
+                    items={operateRecords.map((record, index) => {
+                      const role = record.operator_role
+                      const time = operateTimeOf(record)
+                      const remark = operateRemark(record)
+                      return {
+                        key: `${record.action}-${time}-${index}`,
+                        color: role ? ROLE_TIMELINE_COLOR[role] ?? 'gray' : 'gray',
+                        children: (
+                          <div className="mb-operate-timeline__item">
+                            <div className="mb-operate-timeline__meta">
+                              <span className="mb-operate-timeline__time">{formatTime(time)}</span>
+                              <span className="mb-operate-timeline__operator">
+                                <SensitiveText plain type="name" value={operateOperator(record)} />
+                              </span>
+                              {role && (
+                                <Tag color={ROLE_TONE[role] ?? 'gray'}>{roleText(role)}</Tag>
+                              )}
+                            </div>
+                            <div className="mb-operate-timeline__action" title={record.action || undefined}>
+                              {operateActionText(record)}
+                            </div>
+                            {remark && (
+                              <div className="mb-operate-timeline__remark" title={remark}>{remark}</div>
+                            )}
+                          </div>
+                        ),
+                      }
+                    })}
+                  />
                 ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无操作记录" />}
               </Card>
             </div>

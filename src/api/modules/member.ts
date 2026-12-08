@@ -12,6 +12,8 @@ export interface MemberItem {
   gender: number
   birthday: string
   phone: string
+  /** 身份证号（列表接口可能不返回，返回时可用于按证件号精确核对） */
+  id_card?: string
   nursing_home_id?: number | null
   station_id?: number | null
   status: number
@@ -68,18 +70,21 @@ export interface HealthProfile {
   recent_goals?: Array<{ id: number; name: string; status: number }>
 }
 
+/**
+ * 会员列表查询参数（对齐最新 Swagger）：仅保留 keyword / page / page_size，
+ * risk_level、care_level、institution_id 已从接口移除。
+ */
 export interface MemberListParams extends PageParams {
+  /** 关键字：精确匹配姓名 / 手机号 / 身份证号（三者之一完全相等，不支持模糊匹配） */
   keyword?: string
-  risk_level?: number
-  care_level?: number
-  institution_id?: number
 }
 
 export function getMemberList(params: MemberListParams) {
   return http.get<PageResult<MemberItem>>('/v1/staff/members', { ...params })
 }
 
-export function createMember(data: {
+/** 建档请求体（对齐 staff.ReqStaffMemberCreate）。 */
+export interface MemberCreatePayload {
   name: string
   gender: number
   birthday: string
@@ -89,8 +94,18 @@ export function createMember(data: {
   emergency_phone?: string
   nursing_home_id?: number | null
   station_id?: number | null
-}) {
-  return http.post<{ id: number }>('/v1/staff/members', data)
+  /** 是否同时申请接入健康会员（true=同步建一条待处理的接入申请） */
+  apply_health_access?: boolean
+  /** 健康管理意向（apply_health_access=true 时写入接入申请） */
+  health_intent?: string
+}
+
+export function createMember(data: MemberCreatePayload) {
+  return http.post<{
+    id: number
+    /** apply_health_access=true 时接入申请为「尽力而为」：失败不阻断建档，此处返回告警文案 */
+    health_access_warning?: string
+  }>('/v1/staff/members', data)
 }
 
 export function setMemberActiveStatus(data: { member_id: number; active_status: number }) {

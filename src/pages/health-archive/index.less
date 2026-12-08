@@ -1147,6 +1147,103 @@
   grid-column: 1 / -1;
 }
 
+/* 建档同时申请接入「健康会员」：勾选区 + 管理意向 */
+.archive-create-form__apply {
+  margin-top: @spacing-md;
+  padding: 12px 16px 24px 16px;
+  background: @color-health-banner-bg;
+  border-radius: @radius-sm;
+
+  .ant-form-item {
+    margin-bottom: @spacing-2xs;
+  }
+}
+
+.archive-create-form__apply-hint {
+  .text-auxiliary();
+  color: @color-text-secondary;
+}
+
+.archive-create-form__apply-intent {
+  margin-top: @spacing-sm;
+  margin-bottom: 0 !important;
+}
+
+/* 建档合规告知：摘要 + 可展开条款 + 同意勾选 */
+.archive-consent {
+  margin-top: @spacing-md;
+  padding: @spacing-sm @spacing-md;
+  border: 1px solid @color-border;
+  border-radius: @radius-sm;
+  background: @color-bg-active;
+}
+
+.archive-consent__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: @spacing-2xs @spacing-xs;
+}
+
+.archive-consent__title {
+  .text-label();
+  font-weight: @font-weight-label;
+  color: @color-text-primary;
+}
+
+.archive-consent__version {
+  .text-auxiliary();
+  color: @color-text-secondary;
+}
+
+.archive-consent__summary {
+  margin: @spacing-2xs 0 0;
+  .text-auxiliary();
+  color: @color-text-secondary;
+}
+
+.archive-consent__detail {
+  margin-top: @spacing-2xs;
+
+  .ant-collapse-header {
+    padding: @spacing-2xs 0 !important;
+    .text-auxiliary();
+    color: @color-primary !important;
+  }
+
+  .ant-collapse-content-box {
+    padding: 0 !important;
+  }
+}
+
+.archive-consent__clauses {
+  margin: 0;
+  padding-left: @spacing-lg;
+  .text-auxiliary();
+  line-height: @line-height-body;
+  color: @color-text-secondary;
+
+  li + li {
+    margin-top: @spacing-2xs;
+  }
+
+  strong {
+    font-weight: @font-weight-label;
+    color: @color-text-primary;
+  }
+}
+
+.archive-consent__confirm {
+  margin-top: @spacing-sm;
+  margin-bottom: 0 !important;
+
+  .ant-checkbox-wrapper {
+    align-items: flex-start;
+    .text-auxiliary();
+    color: @color-text-primary;
+  }
+}
+
 @media (max-width: 768px) {
   .archive-create-form__grid {
     grid-template-columns: 1fr;

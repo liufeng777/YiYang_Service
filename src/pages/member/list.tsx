@@ -2,17 +2,22 @@
  * 健康会员列表
  * 查询健康服务接入记录，详情与处理操作统一在独立详情页完成。
  * 支持 ?member_id=&tab=plans 深链：自动定位该会员的接入记录并跳到详情对应页签。
+ * 「新增健康会员」：按手机号/身份证号筛查会员拿到 member_id 后提交接入申请。
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { App, Button, Card, Input, Select, Table } from 'antd'
+import { PlusOutlined } from '@ant-design/icons'
 import PageContainer from '@/components/PageContainer'
 import SensitiveText from '@/components/SensitiveText'
 import { healthAccessApi } from '@/api'
 import {
   HEALTH_ACCESS_STATUS_COLOR_MAP, HEALTH_ACCESS_STATUS_MAP, type HealthAccessItem,
 } from '@/api/modules/health-access'
+import { hasAnyPermission } from '@/router/menu'
+import { useUserStore } from '@/store/modules/user'
 import { formatDateTime, readNumberQuery } from '@/utils'
+import CreateAccessDrawer from './create-access-drawer'
 import './index.less'
 
 interface Filters { key: string; status?: number; source_type?: number; days?: number }
@@ -20,11 +25,16 @@ interface Filters { key: string; status?: number; source_type?: number; days?: n
 const EMPTY_FILTERS: Filters = { key: '' }
 /** 深链定位会员时一次拉取的接入记录条数上限（列表接口不支持按 member_id 过滤）。 */
 const DEEPLINK_PAGE_SIZE = 200
+/** 新增接入登记所需权限（member:edit，机构管理员 all:manage 自动放行）。 */
+const CREATE_ACCESS_PERMISSIONS = ['member:edit']
+const EMPTY_PERMISSIONS: string[] = []
 
 export default function MemberList() {
   const { message } = App.useApp()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const permissions = useUserStore((state) => state.userInfo?.permissions ?? EMPTY_PERMISSIONS)
+  const canCreateAccess = hasAnyPermission(CREATE_ACCESS_PERMISSIONS, permissions)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS)
   const [list, setList] = useState<HealthAccessItem[]>([])
@@ -32,6 +42,7 @@ export default function MemberList() {
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [createOpen, setCreateOpen] = useState(false)
 
   /* 工作台「方案待制定」等入口以 member_id 深链进来，定位到对应接入记录后跳转详情 */
   const targetMemberId = readNumberQuery(searchParams, 'member_id')
@@ -80,6 +91,15 @@ export default function MemberList() {
 
   const search = () => { setPage(1); setApplied({ ...filters }) }
   const reset = () => { setFilters(EMPTY_FILTERS); setApplied(EMPTY_FILTERS); setPage(1) }
+  /** 新增接入申请成功：关闭抽屉并刷新当前页（新记录按创建时间排序会在第 1 页，切回第 1 页拉取）。 */
+  const onAccessCreated = () => {
+    setCreateOpen(false)
+    if (page === 1) {
+      load()
+    } else {
+      setPage(1)
+    }
+  }
 
   const columns = [
     {
@@ -131,7 +151,11 @@ export default function MemberList() {
     <PageContainer
       title="健康会员管理"
       description="通过健康服务接入流程登记会员需求，并完成分配、确认、跟进与转派"
-      // extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>新增健康会员</Button>}
+      extra={canCreateAccess ? (
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+          新增健康会员
+        </Button>
+      ) : undefined}
     >
       <Card variant="borderless" className="filter-bar">
         <Input
@@ -169,6 +193,13 @@ export default function MemberList() {
           }}
         />
       </Card>
+      {canCreateAccess && (
+        <CreateAccessDrawer
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          onCreated={onAccessCreated}
+        />
+      )}
     </PageContainer>
   )
 }
