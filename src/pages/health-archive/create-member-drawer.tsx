@@ -4,7 +4,7 @@
  *  建档接口不再传 health_intent / apply_health_access。
  *  出生日期选填：不校验与身份证一致，支持按身份证自动带出与「年龄快捷选择」。 */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, App, Button, DatePicker, Drawer, Form, Input, Select, Switch } from 'antd'
+import { App, Button, DatePicker, Drawer, Form, Input, Select, Switch } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { healthAccessApi, memberApi } from '@/api'
 import { stringifyDemandTags } from '@/api/modules/health-access'
@@ -100,7 +100,6 @@ export default function CreateMemberDrawer({ open, onClose, onCreated }: CreateM
   /** 开启「同步申请接入健康会员」后才展示意向填写 */
   const applyHealthAccess = Form.useWatch('apply_health_access', form)
   const idCardValue = Form.useWatch('id_card', form)
-  const birthdayValue = Form.useWatch('birthday', form)
   /** 记录上次由身份证自动带出的生日 / 性别；用户手动改过就不再覆盖 */
   const autoFilledBirthday = useRef<string | undefined>(undefined)
   const autoFilledGender = useRef<number | undefined>(undefined)
@@ -150,8 +149,6 @@ export default function CreateMemberDrawer({ open, onClose, onCreated }: CreateM
     const parsed = birthdayFromIdCard(idCardValue)
     return parsed ? dayjs(parsed) : dayjs().subtract(60, 'year')
   }, [idCardValue])
-
-  const birthdayAge = ageFromBirthday(birthdayValue)
 
   const close = () => {
     if (submitting) return
@@ -212,12 +209,6 @@ export default function CreateMemberDrawer({ open, onClose, onCreated }: CreateM
         </div>
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        title="姓名、手机号和身份证号将用于实名核验；性别与出生日期会按身份证号自动带出，如证件号有误可直接修改。"
-        className="archive-create-drawer__notice"
-      />
       <Form<CreateMemberFormValues>
         form={form}
         layout="vertical"
