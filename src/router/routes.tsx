@@ -85,6 +85,7 @@ export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
 const ALL_POSITIONS: PositionCode[] = ['Admin', 'Doctor', 'HealthMgr', 'Caregiver']
 const HEALTH_POSITIONS: PositionCode[] = ['Admin', 'Doctor', 'HealthMgr']
 const ADMISSION_POSITIONS: PositionCode[] = ['Admin', 'HealthMgr']
+const SUPER_ADMIN_POSITIONS: PositionCode[] = ['Admin']
 
 export interface RouteMeta {
   /** 菜单 / 面包屑显示名称 */
@@ -475,7 +476,7 @@ export const routes: RouteConfig[] = [
     path: '/staff',
     meta: {
       title: '人员管理', icon: <UserOutlined />, group: '组织与人员',
-      positions: ADMISSION_POSITIONS, permissions: [PERMISSIONS.STAFFMGR_VIEW],
+      positions: SUPER_ADMIN_POSITIONS, permissions: [PERMISSIONS.STAFFMGR_VIEW],
     },
     children: [
       {

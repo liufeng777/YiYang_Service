@@ -162,7 +162,7 @@ export default function StaffEdit() {
                   </Form.Item>
                   <Form.Item name="brief" label="简介">
                     <Input.TextArea
-                      rows={3} maxLength={200} showCount
+                      rows={2} maxLength={100} showCount
                       placeholder="填写专业方向、擅长领域或个人简介"
                     />
                   </Form.Item>

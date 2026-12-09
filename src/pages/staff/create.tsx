@@ -446,8 +446,8 @@ export default function StaffCreate() {
                 <div className="staff-field">
                   <div className="staff-field__label">简介</div>
                   <Input.TextArea
-                    rows={3}
-                    maxLength={200}
+                    rows={1}
+                    maxLength={100}
                     showCount
                     placeholder="填写专业方向、擅长领域或个人简介"
                     value={brief}
