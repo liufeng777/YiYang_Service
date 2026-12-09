@@ -267,9 +267,6 @@ export default function PlanEditor({ memberId, open, plan, draft, onClose, onSav
                   />
                 )}
               </Spin>
-              <div className="plan-interv-picker__hint">
-                勾选项自动带入编码、打卡字段类型与单位等字典配置，无需再手工填写；取消勾选即从方案中移除。
-              </div>
             </div>
 
             <Form.List name="interventions">
