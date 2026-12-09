@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 人员头像
  * - StaffAvatar：展示用头像（有地址显示图片，无地址显示姓名首字占位）
  * - AvatarUpload：上传控件，先调用上传接口再回填图片地址
@@ -85,23 +85,29 @@ export function AvatarUpload({
   }
 
   return (
-    <Space align="center" size={16} wrap>
-      <StaffAvatar src={value} name={fallbackName} size={64} />
-      <Space size={8} wrap>
-        <Upload
-          accept={ACCEPT} showUploadList={false} beforeUpload={beforeUpload}
-          disabled={disabled || uploading}
-        >
-          <Button size="small" icon={<UploadOutlined />} loading={uploading} disabled={disabled}>
-            {value ? '更换头像' : '上传头像'}
-          </Button>
-        </Upload>
-        {value && (
-          <Button size="small" danger icon={<DeleteOutlined />} disabled={disabled || uploading} onClick={() => onChange?.(undefined)}>
-            移除
-          </Button>
-        )}
-      </Space>
-    </Space>
+    <div className="staff-avatar-upload">
+      <StaffAvatar src={value} name={fallbackName} size={80} />
+      <div className="staff-avatar-upload__content">
+        <div className="staff-avatar-upload__title">人员头像</div>
+        <div className="staff-avatar-upload__hint">
+          {uploading ? '头像上传中，请稍候…' : '支持 PNG / JPG / WebP，建议 1:1 正方形，小于 2MB。'}
+        </div>
+        <Space className="staff-avatar-upload__actions" size={8} wrap>
+          <Upload
+            accept={ACCEPT} showUploadList={false} beforeUpload={beforeUpload}
+            disabled={disabled || uploading}
+          >
+            <Button size="small" icon={<UploadOutlined />} loading={uploading} disabled={disabled}>
+              {value ? '更换头像' : '上传头像'}
+            </Button>
+          </Upload>
+          {value && (
+            <Button size="small" danger icon={<DeleteOutlined />} disabled={disabled || uploading} onClick={() => onChange?.(undefined)}>
+              移除
+            </Button>
+          )}
+        </Space>
+      </div>
+    </div>
   )
 }

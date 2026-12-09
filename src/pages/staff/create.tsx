@@ -427,11 +427,10 @@ export default function StaffCreate() {
               </div>
             </div>
 
-            {/* 头像与简介：头像先走上传接口，再把返回地址随人员信息提交 */}
+            {/* 头像与个人简介独立成区，避免上传控件与普通输入字段混排 */}
             {!existingStaffMatch && (
-              <div className="staff-form__grid">
-                <div className="staff-field">
-                  <div className="staff-field__label">头像</div>
+              <div className="staff-profile-editor">
+                <div className="staff-profile-editor__avatar">
                   <AvatarUpload
                     value={avatarUrl}
                     onChange={setAvatarUrl}
@@ -439,14 +438,11 @@ export default function StaffCreate() {
                     disabled={submitting}
                     onUploadingChange={setAvatarUploading}
                   />
-                  <div className="staff-field__hint">
-                    {avatarUploading ? '头像上传中，完成后可继续填写或保存…' : '支持 PNG / JPG / WebP，建议 1:1 正方形，小于 2MB。'}
-                  </div>
                 </div>
-                <div className="staff-field">
-                  <div className="staff-field__label">简介</div>
+                <div className="staff-field staff-profile-editor__brief">
+                  <div className="staff-field__label">个人简介</div>
                   <Input.TextArea
-                    rows={1}
+                    rows={2}
                     maxLength={100}
                     showCount
                     placeholder="填写专业方向、擅长领域或个人简介"
@@ -454,6 +450,9 @@ export default function StaffCreate() {
                     disabled={submitting}
                     onChange={(e) => setBrief(e.target.value)}
                   />
+                  <div className="staff-field__hint">
+                    用于人员详情及服务展示，建议突出专业方向与擅长领域。
+                  </div>
                 </div>
               </div>
             )}

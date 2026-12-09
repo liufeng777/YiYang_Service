@@ -157,10 +157,20 @@ export default function StaffEdit() {
                   <Form.Item name="id_card" label="身份证号">
                     <Input placeholder="请输入身份证号" maxLength={18} />
                   </Form.Item>
-                  <Form.Item name="avatar_url" label="头像">
-                    <AvatarUpload fallbackName={watchedName} onUploadingChange={setAvatarUploading} />
-                  </Form.Item>
-                  <Form.Item name="brief" label="简介">
+                </div>
+
+                <div className="staff-profile-editor">
+                  <div className="staff-profile-editor__avatar">
+                    <Form.Item name="avatar_url">
+                      <AvatarUpload fallbackName={watchedName} onUploadingChange={setAvatarUploading} />
+                    </Form.Item>
+                  </div>
+                  <Form.Item
+                    name="brief"
+                    label="个人简介"
+                    className="staff-profile-editor__brief"
+                    extra="用于人员详情及服务展示，建议突出专业方向与擅长领域。"
+                  >
                     <Input.TextArea
                       rows={2} maxLength={100} showCount
                       placeholder="填写专业方向、擅长领域或个人简介"

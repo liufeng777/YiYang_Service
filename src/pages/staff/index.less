@@ -515,6 +515,82 @@
   }
 }
 
+/* ===== 人员表单：头像与个人简介 ===== */
+.staff-profile-editor {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.4fr);
+  gap: @spacing-xl;
+  align-items: stretch;
+  margin: @spacing-xs 0 @spacing-xl;
+  padding: 8px @spacing-lg;
+  border: 1px solid @color-border;
+  border-radius: @radius-md;
+  background: @color-bg-active;
+
+  &__avatar {
+    display: flex;
+    align-items: center;
+    padding-right: @spacing-xl;
+    border-right: 1px solid @color-border;
+
+    .ant-form-item {
+      width: 100%;
+      margin-bottom: 0;
+    }
+  }
+
+  &__brief {
+    min-width: 0;
+    margin-bottom: 0;
+
+    .ant-form-item-label {
+      padding-bottom: @spacing-xs;
+    }
+  }
+}
+
+.staff-avatar-upload {
+  display: flex;
+  align-items: center;
+  gap: @spacing-md;
+  min-width: 0;
+
+  .staff-avatar {
+    border: @spacing-2xs solid @color-bg-card;
+  }
+
+  &__content {
+    min-width: 0;
+  }
+
+  &__title {
+    .text-label();
+    color: @color-text-primary;
+    margin-bottom: @spacing-2xs;
+  }
+
+  &__hint {
+    .text-auxiliary();
+  }
+
+  &__actions {
+    margin-top: @spacing-sm;
+  }
+}
+
+@media (max-width: 900px) {
+  .staff-profile-editor {
+    grid-template-columns: minmax(0, 1fr);
+
+    &__avatar {
+      padding-right: 0;
+      padding-bottom: @spacing-lg;
+      border-right: 0;
+      border-bottom: 1px solid @color-border;
+    }
+  }
+}
+
 /* ===== 人员头像 ===== */
 .staff-avatar {
   display: inline-flex;
