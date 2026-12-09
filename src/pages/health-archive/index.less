@@ -1147,26 +1147,97 @@
   grid-column: 1 / -1;
 }
 
-/* 建档同时申请接入「健康会员」：勾选区 + 管理意向 */
-.archive-create-form__apply {
-  margin-top: @spacing-md;
-  padding: 12px 16px 24px 16px;
+/* 建档可选附加服务：开关卡片（与下方合规「同意」勾选明显区分） */
+.archive-create-form__addon {
+  margin-top: @spacing-lg;
+  padding: @spacing-sm @spacing-md;
   background: @color-health-banner-bg;
   border-radius: @radius-sm;
-
-  .ant-form-item {
-    margin-bottom: @spacing-2xs;
-  }
 }
 
-.archive-create-form__apply-hint {
+.archive-create-form__addon-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: @spacing-md;
+}
+
+.archive-create-form__addon-text {
+  min-width: 0;
+}
+
+.archive-create-form__addon-title {
+  .text-label();
+  font-weight: @font-weight-label;
+  color: @color-text-primary;
+}
+
+.archive-create-form__addon-hint {
+  margin-top: @spacing-2xs;
   .text-auxiliary();
   color: @color-text-secondary;
 }
 
-.archive-create-form__apply-intent {
+.archive-create-form__addon-body {
   margin-top: @spacing-sm;
+  padding-top: @spacing-sm;
+  border-top: 1px dashed @color-border;
+
+  .ant-form-item {
+    margin-bottom: @spacing-sm;
+  }
+}
+
+.archive-create-form__addon-last {
   margin-bottom: 0 !important;
+}
+
+/* 出生日期：年龄回显 + 年龄快捷选择（老年用户少点几次） */
+.archive-create-form__birthday-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: @spacing-2xs @spacing-sm;
+  .text-auxiliary();
+  color: @color-text-secondary;
+}
+
+.archive-create-form__birthday-note {
+  .text-auxiliary();
+  color: @color-text-secondary;
+}
+
+.archive-create-form__age-quick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: @spacing-2xs;
+  color: @color-text-secondary;
+
+  .ant-btn {
+    padding: 0 @spacing-2xs;
+    height: auto;
+    .text-auxiliary();
+  }
+}
+
+/* 合规告知前的分隔标题：与可选附加服务分段，避免两个勾选控件混淆 */
+.archive-create-form__consent-divider {
+  display: flex;
+  align-items: center;
+  gap: @spacing-sm;
+  margin: @spacing-xl 0 @spacing-sm;
+  .text-auxiliary();
+  color: @color-text-secondary;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1 1 auto;
+    height: 1px;
+    background: @color-border;
+  }
 }
 
 /* 建档合规告知：摘要 + 可展开条款 + 同意勾选 */
@@ -1236,11 +1307,18 @@
 .archive-consent__confirm {
   margin-top: @spacing-sm;
   margin-bottom: 0 !important;
+  padding-top: @spacing-sm;
+  border-top: 1px dashed @color-border;
 
   .ant-checkbox-wrapper {
     align-items: flex-start;
-    .text-auxiliary();
+    .text-body();
     color: @color-text-primary;
+  }
+
+  /* 同意勾选是本卡片唯一的必勾项，加粗强调，避免与上方「接入申请」开关混淆 */
+  .ant-checkbox-wrapper > span:last-child {
+    font-weight: @font-weight-label;
   }
 }
 

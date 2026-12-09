@@ -287,7 +287,7 @@ export default function ActivityRegistrations() {
           </Form.Item>
           <Form.Item label="备注（选填）">
             <Input.TextArea
-              rows={2} placeholder="备注（选填）" value={regForm.remark}
+              rows={2} placeholder="备注" value={regForm.remark}
               onChange={(e) => setRegForm((f) => ({ ...f, remark: e.target.value }))}
             />
           </Form.Item>

@@ -92,7 +92,8 @@ export function getMemberList(params: MemberListParams) {
 export interface MemberCreatePayload {
   name: string
   gender: number
-  birthday: string
+  /** 出生日期：选填（接口未标记必填，页面也不再强制与身份证一致） */
+  birthday?: string
   phone: string
   id_card?: string
   emergency_contact?: string
