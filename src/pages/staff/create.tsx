@@ -392,7 +392,7 @@ export default function StaffCreate() {
                     人员已存在，可快捷添加到当前机构
                   </div>
                 ) : (
-                  <div className="staff-field__hint">输入完整手机号后自动检查；已存在人员可直接添加到当前机构。</div>
+                  <div className="staff-field__hint">输入完整手机号自动校验；已有人员可直接加入当前机构。</div>
                 )}
               </div>
               <div className="staff-field">
