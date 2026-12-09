@@ -273,14 +273,12 @@ export default function HealthPlansPanel({
                     key: 'goals', label: `健康目标（${parts.goals.length}）`,
                     children: (
                       <Table
-                        rowKey={(row) => String(row.id ?? row.goal_code)} size="small" pagination={false}
+                        rowKey={(row) => String(row.id ?? row.goal_code ?? row.goal_label)} size="small" pagination={false}
                         dataSource={parts.goals} scroll={{ x: 820 }}
                         columns={[
                           { title: '类别', dataIndex: 'category', width: 140, render: goalCategoryTag },
-                          { title: '目标编码', dataIndex: 'goal_code', width: 150, render: display },
                           { title: '目标名称', dataIndex: 'goal_label', width: 180, render: display },
                           { title: '目标依据', dataIndex: 'goal_basis', render: display },
-                          { title: '状态', dataIndex: 'status', width: 90, render: (value) => <Tag color={value === 1 ? 'green' : 'default'}>{value === 1 ? '启用' : '停用'}</Tag> },
                         ]}
                       />
                     ),
@@ -296,8 +294,6 @@ export default function HealthPlansPanel({
                           { title: '字段类型', dataIndex: 'field_type', render: (value) => FIELD_TYPE_META[value] ?? display(value) },
                           { title: '单位', dataIndex: 'field_unit', render: display },
                           { title: '打卡频次', key: 'frequency', render: (_, row) => frequencyText(row) },
-                          { title: '必填', dataIndex: 'required', render: (value) => value === 1 ? <Tag color="red">必填</Tag> : <Tag>选填</Tag>},
-                          { title: '状态', dataIndex: 'status', width: 80, render: (value) => <Tag color={value === 1 ? 'green' : 'default'}>{value === 1 ? '启用' : '停用'}</Tag> },
                         ]}
                         expandable={{ expandedRowRender: (row) => (
                           <Descriptions size="small" column={1}>

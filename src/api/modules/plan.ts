@@ -228,3 +228,93 @@ export function getHealthPlanCheckins(id: Id, params: PageParams & {
 }) {
   return http.get<PageResult<HealthPlanCheckin>>(`/v1/staff/plans/${id}/checkins`, { ...params })
 }
+
+/* ===== 干预项字典（GET/POST /v1/staff/intervention-dicts） ===== */
+
+/** 干预项字典项：category 与健康目标的分类同枚举（GOAL_CATEGORY_META）。 */
+export interface InterventionDictItem extends ApiData {
+  interv_code: string
+  interv_name: string
+  /** 干预类别（=目标分类） */
+  category?: number
+  field_type?: InterventionFieldType
+  field_unit?: string
+  metric_code?: string
+  /** 联表回填的关联指标名称（详情接口） */
+  metric_name?: string
+  option_json?: string
+  action_desc?: string
+  remark?: string
+  sort_order?: number
+  /** 1 启用 / 9 停用 */
+  status?: number
+}
+
+export interface InterventionDictParams extends PageParams {
+  /** 干预编码/名称模糊匹配 */
+  keyword?: string
+  /** 干预类别（0/不传=全部） */
+  category?: number
+  /** 1 启用 / 9 停用 / 0 全部 */
+  status?: number
+  field_type?: number
+}
+
+export interface InterventionDictPayload {
+  interv_code: string
+  interv_name: string
+  category?: number
+  field_type?: InterventionFieldType
+  field_unit?: string
+  metric_code?: string
+  option_json?: string
+  action_desc?: string
+  remark?: string
+  sort_order?: number
+}
+
+/** 编辑参数：interv_code 为路径参数，不可修改。 */
+export type InterventionDictUpdatePayload = Omit<InterventionDictPayload, 'interv_code'>
+
+export function getInterventionDicts(params: InterventionDictParams) {
+  return http.get<PageResult<InterventionDictItem>>('/v1/staff/intervention-dicts', { ...params })
+}
+
+export function getInterventionDict(code: string) {
+  return http.get<InterventionDictItem>(`/v1/staff/intervention-dicts/${encodeURIComponent(code)}`)
+}
+
+export function createInterventionDict(data: InterventionDictPayload) {
+  return http.post<ApiData>('/v1/staff/intervention-dicts', data)
+}
+
+export function updateInterventionDict(code: string, data: InterventionDictUpdatePayload) {
+  return http.put<ApiData>(`/v1/staff/intervention-dicts/${encodeURIComponent(code)}`, data)
+}
+
+/** 启停：1=启用 / 9=停用；已被方案引用建议只停用不删除。 */
+export function updateInterventionDictStatus(code: string, status: 1 | 9) {
+  return http.put<ApiData>(`/v1/staff/intervention-dicts/${encodeURIComponent(code)}/status`, { status })
+}
+
+export function deleteInterventionDict(code: string) {
+  return http.delete<ApiData>(`/v1/staff/intervention-dicts/${encodeURIComponent(code)}`)
+}
+
+/**
+ * 字典项 → 方案干预项：勾选字典后带入编码/名称/打卡字段类型/单位/关联指标/可选项，
+ * 打卡频次给默认值（每日 1 次）。表单不再手填这些字段，但提交时仍完整带给方案接口。
+ */
+export function interventionFromDict(item: InterventionDictItem): HealthPlanIntervention {
+  return {
+    interv_code: item.interv_code,
+    interv_name: item.interv_name,
+    action_desc: item.action_desc ?? '',
+    field_type: item.field_type ?? 1,
+    field_unit: item.field_unit || undefined,
+    metric_code: item.metric_code || undefined,
+    option_json: item.option_json || undefined,
+    checkin_freq_type: 1,
+    checkin_freq_value: 1,
+  }
+}

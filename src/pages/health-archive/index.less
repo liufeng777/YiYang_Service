@@ -1097,6 +1097,57 @@
   grid-column: 1 / -1;
 }
 
+/* 干预项字典勾选区：按目标分类筛选后多选，勾选即加入干预列表 */
+.plan-interv-picker {
+  margin-bottom: @spacing-md;
+  padding: @spacing-sm @spacing-md;
+  background: @color-bg-card;
+  border: 1px dashed @color-border;
+  border-radius: @radius-sm;
+}
+
+.plan-interv-picker__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: @spacing-sm;
+  margin-bottom: @spacing-sm;
+}
+
+.plan-interv-picker__label {
+  .text-label();
+  font-weight: @font-weight-label;
+  color: @color-text-primary;
+}
+
+.plan-interv-picker__category {
+  width: 180px;
+}
+
+.plan-interv-picker__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: @spacing-xs @spacing-lg;
+
+  .ant-checkbox-wrapper {
+    margin-inline-start: 0;
+    .text-body();
+    color: @color-text-primary;
+  }
+}
+
+.plan-interv-picker__hint {
+  margin-top: @spacing-xs;
+  .text-auxiliary();
+  color: @color-text-secondary;
+}
+
+.plan-interv-picker__code {
+  .text-auxiliary();
+  color: @color-text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
 .plan-draft-task {
   margin: @spacing-md 0;
   .text-auxiliary();

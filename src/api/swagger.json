@@ -1846,14 +1846,14 @@
                       "BearerAuth": []
                   }
               ],
-              "description": "建档/健康服务接入表单的「需求标签」可选项，数据源 system_settings.health_access_demand_tags（JSON 数组），与 app 端 /api/v1/app/health-access/demand-tags 同一份配置。\ntags 为按配置顺序的可选项数组；settings_key 为实际读取的配置键。",
+              "description": "建档/健康服务接入表单的「健康管理意向」可选项，数据源 system_settings.health_access_demand_tags（JSON 数组），与 app 端 /api/v1/app/health-access/demand-tags 同一份配置。\ntags 为按配置顺序的可选项数组；settings_key 为实际读取的配置键。",
               "produces": [
                   "application/json"
               ],
               "tags": [
                   "staff-健康服务"
               ],
-              "summary": "需求标签（需求标签）多选项",
+              "summary": "健康管理意向（需求标签）多选项",
               "responses": {
                   "200": {
                       "description": "OK",
@@ -3425,6 +3425,262 @@
                       "required": true,
                       "schema": {
                           "$ref": "#/definitions/staff.ReqStaffInstitutionUpdateConfig"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/intervention-dicts": {
+          "get": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "按类别/状态/字段类型筛选，keyword 对 interv_code/interv_name 模糊匹配。",
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-干预项字典"
+              ],
+              "summary": "干预项字典列表",
+              "parameters": [
+                  {
+                      "type": "string",
+                      "description": "关键字(干预编码/名称模糊)",
+                      "name": "keyword",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "干预类别(0=全部)",
+                      "name": "category",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "状态(0=全部 1启用 9停用)",
+                      "name": "status",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "字段类型(0=全部 1数值 2文本 3布尔 4枚举 5多选)",
+                      "name": "field_type",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "页码(默认1)",
+                      "name": "page",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "每页大小(默认20)",
+                      "name": "page_size",
+                      "in": "query"
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          },
+          "post": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "interv_code 全局唯一，重复返回业务失败。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-干预项字典"
+              ],
+              "summary": "新增干预项字典",
+              "parameters": [
+                  {
+                      "description": "新增参数",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "$ref": "#/definitions/staff.ReqStaffInterventionDictCreate"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/intervention-dicts/{code}": {
+          "get": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "按干预编码返回字典项及联表回填的关联指标名称。",
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-干预项字典"
+              ],
+              "summary": "干预项字典详情",
+              "parameters": [
+                  {
+                      "type": "string",
+                      "description": "干预编码 interv_code",
+                      "name": "code",
+                      "in": "path",
+                      "required": true
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          },
+          "put": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "按 interv_code 更新；编码本身不可修改。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-干预项字典"
+              ],
+              "summary": "编辑干预项字典",
+              "parameters": [
+                  {
+                      "type": "string",
+                      "description": "干预编码 interv_code",
+                      "name": "code",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "description": "编辑参数",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "$ref": "#/definitions/staff.ReqStaffInterventionDictUpdate"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          },
+          "delete": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "软删字典记录。已被方案引用的干预项删除后，历史方案仍可凭 interv_code 展示名称（回退编码）。",
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-干预项字典"
+              ],
+              "summary": "删除干预项字典（软删）",
+              "parameters": [
+                  {
+                      "type": "string",
+                      "description": "干预编码 interv_code",
+                      "name": "code",
+                      "in": "path",
+                      "required": true
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/intervention-dicts/{code}/status": {
+          "put": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "状态:1=启用 / 9=停用。已被方案引用的干预项建议只停用不删除。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-干预项字典"
+              ],
+              "summary": "启停干预项字典",
+              "parameters": [
+                  {
+                      "type": "string",
+                      "description": "干预编码 interv_code",
+                      "name": "code",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "description": "启停参数",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "$ref": "#/definitions/staff.ReqStaffInterventionDictStatus"
                       }
                   }
               ],
@@ -8475,7 +8731,7 @@
                   "type": "string"
               },
               "health_intent": {
-                  "description": "需求标签",
+                  "description": "健康管理意向",
                   "type": "string"
               },
               "institution_id": {
@@ -8769,6 +9025,99 @@
               }
           }
       },
+      "staff.ReqStaffInterventionDictCreate": {
+          "type": "object",
+          "required": [
+              "interv_code",
+              "interv_name"
+          ],
+          "properties": {
+              "action_desc": {
+                  "description": "默认干预描述",
+                  "type": "string"
+              },
+              "category": {
+                  "description": "干预类别（models.IntervCategory*）",
+                  "type": "integer"
+              },
+              "field_type": {
+                  "description": "1数值 2文本 3布尔 4枚举 5多选（默认1）",
+                  "type": "integer"
+              },
+              "field_unit": {
+                  "description": "数值单位（field_type=1 时有效）",
+                  "type": "string"
+              },
+              "interv_code": {
+                  "description": "干预编码（业务唯一键）",
+                  "type": "string"
+              },
+              "interv_name": {
+                  "description": "干预项名称",
+                  "type": "string"
+              },
+              "metric_code": {
+                  "description": "关联健康指标编码（可空）",
+                  "type": "string"
+              },
+              "option_json": {
+                  "description": "枚举/多选可选项（JSON 数组）",
+                  "type": "string"
+              },
+              "remark": {
+                  "description": "备注",
+                  "type": "string"
+              },
+              "sort_order": {
+                  "description": "排序",
+                  "type": "integer"
+              }
+          }
+      },
+      "staff.ReqStaffInterventionDictStatus": {
+          "type": "object",
+          "required": [
+              "status"
+          ],
+          "properties": {
+              "status": {
+                  "description": "状态:1启用 9停用",
+                  "type": "integer"
+              }
+          }
+      },
+      "staff.ReqStaffInterventionDictUpdate": {
+          "type": "object",
+          "properties": {
+              "action_desc": {
+                  "type": "string"
+              },
+              "category": {
+                  "type": "integer"
+              },
+              "field_type": {
+                  "type": "integer"
+              },
+              "field_unit": {
+                  "type": "string"
+              },
+              "interv_name": {
+                  "type": "string"
+              },
+              "metric_code": {
+                  "type": "string"
+              },
+              "option_json": {
+                  "type": "string"
+              },
+              "remark": {
+                  "type": "string"
+              },
+              "sort_order": {
+                  "type": "integer"
+              }
+          }
+      },
       "staff.ReqStaffMarkLeadLost": {
           "type": "object",
           "required": [
@@ -8826,7 +9175,7 @@
                   "type": "integer"
               },
               "health_intent": {
-                  "description": "需求标签（apply_health_access=true 时写入接入申请）",
+                  "description": "健康管理意向（apply_health_access=true 时写入接入申请）",
                   "type": "string"
               },
               "id_card": {
