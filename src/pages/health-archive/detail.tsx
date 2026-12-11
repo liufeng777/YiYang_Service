@@ -7,6 +7,7 @@ import {
 } from '@ant-design/icons'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
+import RiskLevelTag from '@/components/RiskLevelTag'
 import SensitiveText from '@/components/SensitiveText'
 import { healthArchiveApi } from '@/api'
 import type { ArchiveEnumOptions, HealthArchiveOverview } from '@/api/modules/health-archive'
@@ -64,10 +65,13 @@ export default function HealthArchiveDetail() {
           className="archive-member-summary" loading={overviewLoading}
           title={<><UserOutlined /> 会员信息</>}
         >
-          <Descriptions size='small' column={{ xs: 2, sm: 4 }}>
+          <Descriptions size='small' column={{ xs: 2, sm: 5 }}>
             <Descriptions.Item label="年龄">{member?.age != null ? `${member.age} 岁` : '-'}</Descriptions.Item>
             <Descriptions.Item label="性别">
               {member?.gender === 1 ? <Tag color="blue">男</Tag> : member?.gender === 2 ? <Tag color="magenta">女</Tag> : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="健康等级">
+              <RiskLevelTag level={overview?.risk_level} name={overview?.risk_level_name} />
             </Descriptions.Item>
             <Descriptions.Item label={<><CalendarOutlined /> 出生日期</>}>{member?.birthday || '-'}</Descriptions.Item>
             <Descriptions.Item label={<><PhoneOutlined /> 联系电话</>}>

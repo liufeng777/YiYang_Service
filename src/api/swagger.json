@@ -5037,6 +5037,142 @@
               }
           }
       },
+      "/api/v1/staff/members/{id}/risk-level": {
+          "get": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "返回 risk_level（健康风险）与 care_level（照护）当前等级、等级名称、适用人群与最近变更时间；无记录时 level_value=0（未定级）。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "会员当前风险等级/照护等级",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "会员ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          },
+          "put": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "level_type 默认 1（健康风险）；level_value 按字典 level_type+level_value 定位，须为启用状态；写入等级变更时间线（change_source=3 手动，操作人取登录态）。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "手动调整会员风险等级",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "会员ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "description": "调整参数",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "$ref": "#/definitions/staff.ReqStaffMemberRiskLevelSet"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/members/{id}/risk-level-changes": {
+          "get": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "level_type：1-健康风险 2-照护（0=全部）。按时间倒序返回，含变更前后等级、来源（1评估 2预警处置 3手动）、操作人、原因。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "会员等级变更时间线",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "会员ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "type": "integer",
+                      "description": "等级类型:1健康风险 2照护(0全部)",
+                      "name": "level_type",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "页码(默认1)",
+                      "name": "page",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "每页大小(默认20)",
+                      "name": "page_size",
+                      "in": "query"
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
       "/api/v1/staff/messages": {
           "get": {
               "security": [
@@ -6929,6 +7065,200 @@
                       "description": "审批角色过滤: staff/finance，选填",
                       "name": "approver_type",
                       "in": "query"
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/risk-level-dicts": {
+          "get": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "level_type：1-健康风险 2-照护（0=全部）；status：1启用 9停用（0=全部）。按 sort_order 升序。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "风险等级字典列表",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "等级类型:1健康风险 2照护(0全部)",
+                      "name": "level_type",
+                      "in": "query"
+                  },
+                  {
+                      "type": "integer",
+                      "description": "状态:1启用 9停用(0全部)",
+                      "name": "status",
+                      "in": "query"
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          },
+          "post": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "同一 level_type 下 level_value 不可重复；level_value 越小风险越高。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "新增风险等级字典",
+              "parameters": [
+                  {
+                      "description": "新增参数",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "$ref": "#/definitions/staff.ReqStaffRiskLevelDictCreate"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          }
+      },
+      "/api/v1/staff/risk-level-dicts/{id}": {
+          "get": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "风险等级字典详情",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "字典ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          },
+          "put": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "level_type/level_value 不可修改（历史时间线按二者引用）；status 传 0 表示不修改。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "编辑风险等级字典",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "字典ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
+                  },
+                  {
+                      "description": "编辑参数",
+                      "name": "body",
+                      "in": "body",
+                      "required": true,
+                      "schema": {
+                          "$ref": "#/definitions/staff.ReqStaffRiskLevelDictUpdate"
+                      }
+                  }
+              ],
+              "responses": {
+                  "200": {
+                      "description": "OK",
+                      "schema": {
+                          "$ref": "#/definitions/pkg.Response"
+                      }
+                  }
+              }
+          },
+          "delete": {
+              "security": [
+                  {
+                      "BearerAuth": []
+                  }
+              ],
+              "description": "已被会员等级变更记录引用的等级不允许删除（改为停用 status=9），子服务会返回业务错误。",
+              "consumes": [
+                  "application/json"
+              ],
+              "produces": [
+                  "application/json"
+              ],
+              "tags": [
+                  "staff-风险等级"
+              ],
+              "summary": "删除风险等级字典",
+              "parameters": [
+                  {
+                      "type": "integer",
+                      "description": "字典ID",
+                      "name": "id",
+                      "in": "path",
+                      "required": true
                   }
               ],
               "responses": {
@@ -9210,6 +9540,26 @@
               }
           }
       },
+      "staff.ReqStaffMemberRiskLevelSet": {
+          "type": "object",
+          "required": [
+              "level_value"
+          ],
+          "properties": {
+              "level_type": {
+                  "description": "1-健康风险(默认) 2-照护",
+                  "type": "integer"
+              },
+              "level_value": {
+                  "description": "目标等级值(字典 level_value)",
+                  "type": "integer"
+              },
+              "reason": {
+                  "description": "调整原因",
+                  "type": "string"
+              }
+          }
+      },
       "staff.ReqStaffMetricCategoryCreate": {
           "type": "object",
           "required": [
@@ -9446,6 +9796,69 @@
           "properties": {
               "is_default": {
                   "description": "1默认/0取消默认",
+                  "type": "integer"
+              }
+          }
+      },
+      "staff.ReqStaffRiskLevelDictCreate": {
+          "type": "object",
+          "required": [
+              "level_name",
+              "level_type",
+              "level_value"
+          ],
+          "properties": {
+              "followup_cycle_days": {
+                  "description": "建议随访周期(天,0=不自动生成)",
+                  "type": "integer"
+              },
+              "level_name": {
+                  "description": "等级名称",
+                  "type": "string"
+              },
+              "level_type": {
+                  "description": "1-健康风险 2-照护",
+                  "type": "integer"
+              },
+              "level_value": {
+                  "description": "1-高风险 2-较高风险 3-中等风险 4-低风险 5-参考数据不足",
+                  "type": "integer"
+              },
+              "population_desc": {
+                  "description": "适用人群说明",
+                  "type": "string"
+              },
+              "sort_order": {
+                  "description": "排序序号",
+                  "type": "integer"
+              },
+              "status": {
+                  "description": "状态:1启用(默认) 9停用",
+                  "type": "integer"
+              }
+          }
+      },
+      "staff.ReqStaffRiskLevelDictUpdate": {
+          "type": "object",
+          "properties": {
+              "followup_cycle_days": {
+                  "description": "不传=不修改",
+                  "type": "integer"
+              },
+              "level_name": {
+                  "description": "不传=不修改",
+                  "type": "string"
+              },
+              "population_desc": {
+                  "description": "不传=不修改",
+                  "type": "string"
+              },
+              "sort_order": {
+                  "description": "不传=不修改",
+                  "type": "integer"
+              },
+              "status": {
+                  "description": "不传=不修改；1启用 9停用",
                   "type": "integer"
               }
           }

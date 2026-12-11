@@ -7,6 +7,7 @@ import { Button, Card, Input, Select, Table } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import PageContainer from '@/components/PageContainer'
+import RiskLevelTag from '@/components/RiskLevelTag'
 import SensitiveText from '@/components/SensitiveText'
 import { healthArchiveApi } from '@/api'
 import { HEALTH_ACCESS_STATUS_MAP, HEALTH_ACCESS_STATUS_COLOR_MAP } from '@/api/modules/health-access'
@@ -88,6 +89,14 @@ export default function HealthArchiveList() {
         <span className={`status-tag status-tag--${value != null ? HEALTH_ACCESS_STATUS_COLOR_MAP[value] ?? 'gray' : 'gray'}`}>
           {value != null ? HEALTH_ACCESS_STATUS_MAP[value] ?? '未知' : '-'}
         </span>
+      ),
+    },
+    {
+      title: '健康等级',
+      dataIndex: 'risk_level_name',
+      key: 'risk_level_name',
+      render: (value: string | undefined, row: ArchiveListItem) => (
+        <RiskLevelTag level={row.risk_level} name={value} />
       ),
     },
     {

@@ -12,7 +12,10 @@ export interface ArchiveListItem {
   gender: number;
   member_id: number;
   member_name: string;
-  phone: string
+  phone: string;
+  /** 健康风险等级（1~5），展示名称见 risk_level_name */
+  risk_level?: number;
+  risk_level_name?: string;
 }
 
 export interface ArchiveMemberInfo {
@@ -30,6 +33,9 @@ export interface ArchiveEnumOption {
 export type ArchiveEnumOptions = Record<string, ArchiveEnumOption[]>
 
 export interface HealthArchiveOverview extends ApiData {
+  /** 健康风险等级（1~5），展示名称见 risk_level_name */
+  risk_level?: number
+  risk_level_name?: string
   member?: ArchiveMemberInfo
   basic?: ArchiveBasic
   archive?: ArchiveBasic
